@@ -491,11 +491,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateUserProfile = (updates: Partial<User>) => {
     if (!user) return;
-    const updated: User = {
-      ...user,
-      ...updates,
-    };
-    setUser(updated);
+    if (API_MODE || SUPABASE_MODE) {
+      // Authorization fields are controlled by the trusted profile/role system, never by the browser.
+      setUser({
+        ...user,
+        ...(typeof updates.name === 'string' ? { name: updates.name } : {}),
+        ...(typeof updates.phone === 'string' ? { phone: updates.phone } : {}),
+        ...(typeof updates.avatarUrl === 'string' ? { avatarUrl: updates.avatarUrl } : {}),
+      });
+      return;
+    }
+    setUser({ ...user, ...updates });
   };
 
   const uploadProfilePicture = async (dataUrl: string): Promise<{ success: boolean; avatarUrl?: string }> => {
