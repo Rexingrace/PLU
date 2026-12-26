@@ -77,8 +77,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
       return;
     }
     setIsLoading(true);
+    // Supabase must return production users to the deployed portal, never localhost.
+    // Keep localhost only for local development.
+    const authRedirectUrl = import.meta.env.DEV
+      ? window.location.origin
+      : 'https://plu.pprms.workers.dev';
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin,
+      redirectTo: authRedirectUrl,
     });
     if (error) setErrorMessage(error.message);
     else setResetMessage('If this email belongs to a PLU account, a password-reset link has been sent. Check your inbox and spam folder.');
