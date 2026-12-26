@@ -1,0 +1,122 @@
+name: Import PLU source batches
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: plu-source-batch-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Plu.re
+        uses: actions/checkout@v4
+        with:
+          ref: Plu.re
+          fetch-depth: 0
+
+      - name: Validate and extract the five reviewed source batches
+        run: |
+          python - <<'PY'
+          import os, stat, zipfile
+          from pathlib import Path, PurePosixPath
+
+          names = [
+              "PLU-source-00-foundation.zip",
+              "PLU-source-01-app-shell.zip",
+              "PLU-source-02-shared-components.zip",
+              "PLU-source-03-membership.zip",
+              "PLU-source-04-operations.zip",
+          ]
+          expected_counts = [25, 9, 12, 9, 12]
+          blocked = {"node_modules", "dist", ".git", "coverage", ".next", ".turbo", "__pycache__"}
+          stage = Path("/tmp/plu-source-import")
+          stage.mkdir(parents=True, exist_ok=True)
+          all_paths = set()
+
+          for index, (name, expected) in enumerate(zip(names, expected_counts)):
+              archive = Path(name)
+              if not archive.is_file():
+                  raise SystemExit(f"Missing reviewed batch: {name}")
+              if archive.stat().st_size > 2 * 1024 * 1024:
+                  raise SystemExit(f"Batch exceeds 2 MiB safety limit: {name}")
+
+              destination = stage / f"batch-{index}"
+              destination.mkdir()
+              paths = []
+              with zipfile.ZipFile(archive) as z:
+                  for info in z.infolist():
+                      if info.is_dir():
+                          continue
+                      raw = info.filename.replace("\\", "/")
+                      path = PurePosixPath(raw)
+                      if path.is_absolute() or not path.parts or ".." in path.parts:
+                          raise SystemExit(f"Unsafe archive path in {name}: {raw}")
+                      mode = info.external_attr >> 16
+                      if stat.S_ISLNK(mode):
+                          raise SystemExit(f"Symlink not allowed: {raw}")
+                      if any(part in blocked for part in path.parts):
+                          raise SystemExit(f"Generated/dependency path not allowed: {raw}")
+                      leaf = path.parts[-1]
+                      if leaf == ".env" or (leaf.startswith(".env.") and leaf != ".env.example"):
+                          raise SystemExit(f"Secret environment file not allowed: {raw}")
+                      if leaf in {".DS_Store", "Thumbs.db"}:
+                          raise SystemExit(f"OS metadata file not allowed: {raw}")
+                      if info.file_size > 20 * 1024 * 1024:
+                          raise SystemExit(f"Unexpectedly large source file: {raw}")
+                      normalized = path.as_posix()
+                      if normalized in all_paths:
+                          raise SystemExit(f"Duplicate source path across batches: {normalized}")
+                      all_paths.add(normalized)
+                      target = destination.joinpath(*path.parts)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      target.write_bytes(z.read(info))
+                      paths.append(normalized)
+
+              if len(paths) != expected:
+                  raise SystemExit(f"{name}: expected {expected} files, found {len(paths)}")
+              Path(f"/tmp/plu-batch-{index}.paths").write_bytes(
+                  b"".join(path.encode() + b"\0" for path in paths)
+              )
+              print(f"Validated {name}: {len(paths)} files")
+
+          if len(all_paths) != 67:
+              raise SystemExit(f"Expected 67 reviewed project files; found {len(all_paths)}")
+          Path("/tmp/plu-batch-archives.txt").write_text("\n".join(names) + "\n")
+          print("All five source batches passed validation.")
+          PY
+
+      - name: Commit each logical source batch separately
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          messages=(
+            "chore: import PLU foundation and backend"
+            "feat: import PLU app shell and contexts"
+            "feat: import PLU shared components and communication"
+            "feat: import PLU membership and verification"
+            "feat: import PLU operations, finance and reporting"
+          )
+
+          for i in 0 1 2 3 4; do
+            cp -a "/tmp/plu-source-import/batch-$i/." .
+            git add -A --pathspec-from-file="/tmp/plu-batch-$i.paths" --pathspec-file-nul
+
+            if [ "$i" -eq 0 ]; then
+              while IFS= read -r archive; do
+                git add -A -- "$archive"
+              done < /tmp/plu-batch-archives.txt
+            fi
+
+            if ! git diff --cached --quiet; then
+              git commit -m "${messages[$i]}"
+              git push origin HEAD:Plu.re
+            fi
+          done

@@ -7,10 +7,10 @@
 ## Archive inventory
 
 - 13,696 ZIP entries; 14,649? No — the archive contains 13,696 file entries.
-- 68 eligible project files after excluding `node_modules/`, `dist/`, source maps, generated caches, and real environment files.
-- Eligible source size: approximately 1.09 MB.
+- 67 eligible project files after excluding `node_modules/`, `dist/`, source maps, generated caches, real environment files, and the unreferenced screenshot.
+- Eligible source size: approximately 1.04 MB.
 - Preserved application logo: `src/assets/plu-logo.jpg`.
-- Root `file.jpe` is a screenshot of the application UI, is not referenced by source code, and is not treated as a runtime asset.
+- Root `file.jpe` is an unreferenced screenshot of the application UI and is excluded from source commits.
 - `.env.example` is retained; real `.env*` secrets are excluded.
 - Lockfiles `package-lock.json` and `bun.lock` are retained. Do not commit `node_modules/` or `dist/`.
 
