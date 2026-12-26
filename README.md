@@ -82,3 +82,39 @@ The initial API migration currently covers users, seven role records,
 permissions, sessions, and login throttling only. PostgreSQL-backed business
 entities, integration tests against a running database, backup/recovery, and
 production operations remain outstanding.
+
+
+## Supabase Auth configuration
+
+The React client can authenticate directly with the existing Supabase project. It uses the public **publishable** key only; never put a Supabase secret or `service_role` key in a `VITE_*` variable or browser bundle.
+
+1. Copy `.env.example` to `.env.local` for local development.
+2. Set `VITE_SUPABASE_URL` to the project API URL.
+3. Set `VITE_SUPABASE_PUBLISHABLE_KEY` to the project's active `sb_publishable_...` key.
+4. Restart the Vite development server after changing environment variables.
+5. For Cloudflare builds, add those same two values as build-time environment variables in the Pages/Workers build configuration.
+
+When both variables are present, Supabase Auth is used automatically. The login form expects the official email address on the Supabase Auth account. The legacy Express authentication mode can be selected explicitly with `VITE_AUTH_MODE=api`. With neither mode configured, local development accounts remain available only in Vite development.
+
+### Provision the first PLU account
+
+The Supabase Auth user and its PLU profile are separate records. Create the user in **Supabase Dashboard → Authentication → Users → Add user**, then copy the new Auth user's UUID. In the SQL Editor, insert the corresponding profile (replace the placeholders with the actual values):
+
+```sql
+insert into public.user_profiles (id, email, display_name, role, scope_type)
+values (
+  'AUTH_USER_UUID',
+  'OFFICIAL_EMAIL',
+  'PLU Administrator',
+  'administrator',
+  'national'
+);
+```
+
+The role is assigned in the trusted profile table, not from browser metadata. Supported profile roles currently map to the application roles as follows: `administrator` → Admin, `secretary` → Secretary, `mobilizer` → Mobilizer, `district` → District Officer, `finance` → Finance Officer, `member` → Member, and `leadership` → National Leadership. Only authorized administrators should provision or change roles.
+
+The client reads the signed-in user's own `user_profiles` row through the existing RLS policy. A valid Auth login without an accessible profile is rejected by the application. Frontend role checks are for navigation and user experience; database authorization remains enforced by Supabase RLS.
+
+### Current integration boundary
+
+This change connects sign-in, session restoration, sign-out, and profile/role loading. It does **not** yet migrate every localStorage-backed business module to database CRUD, implement durable private document uploads, or deploy the application. Do not use this as a claim of complete production readiness until those workflows have been implemented and tested.
