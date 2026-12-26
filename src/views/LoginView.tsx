@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Eye,
   EyeOff,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { PluLogo } from '../components/common/PluLogo';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 
 interface LoginViewProps {
   onBackToPublic?: () => void;
@@ -27,6 +28,24 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [resetMode, setResetMode] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [resetMessage, setResetMessage] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setResetMode(false);
+        setErrorMessage('');
+        setResetMessage('Choose a new password for your PLU account.');
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +56,61 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     if (!result.success) {
       setErrorMessage(result.error || 'Invalid credentials.');
     }
+    setIsLoading(false);
+  };
+
+  const handleResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setResetMessage('');
+    if (!supabase || !SUPABASE_AUTH_CONFIGURED) {
+      setErrorMessage('Password recovery is not configured. Contact the system administrator.');
+      return;
+    }
+    const email = username.trim().toLowerCase();
+    if (!email.includes('@')) {
+      setErrorMessage('Enter the official email address for your PLU account.');
+      return;
+    }
+    setIsLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    });
+    if (error) setErrorMessage(error.message);
+    else setResetMessage('If this email belongs to a PLU account, a password-reset link has been sent. Check your inbox and spam folder.');
+    setIsLoading(false);
+  };
+
+  const handlePasswordUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setResetMessage('');
+    if (!supabase) {
+      setErrorMessage('Supabase is not configured.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setErrorMessage('Use a password with at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMessage('The passwords do not match.');
+      return;
+    }
+    setIsLoading(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      setErrorMessage(error.message);
+      setIsLoading(false);
+      return;
+    }
+    await supabase.auth.signOut();
+    setRecoveryMode(false);
+    setResetMode(false);
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setResetMessage('Your password has been updated. Sign in using your new password.');
     setIsLoading(false);
   };
 
@@ -81,6 +155,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         </div>
 
         {/* Error Alert */}
+        {resetMessage && (
+          <div className="p-3 bg-blue-950/60 border border-blue-800 rounded-xl text-xs text-blue-200" role="status">
+            {resetMessage}
+          </div>
+        )}
         {errorMessage && (
           <div className="p-3 bg-red-950/80 border border-red-800 rounded-xl text-xs text-red-300 flex items-start gap-2 animate-in fade-in">
             <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
@@ -95,7 +174,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+        <form onSubmit={recoveryMode ? handlePasswordUpdate : resetMode ? handleResetRequest : handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-bold mb-1">
               {SUPABASE_AUTH_CONFIGURED ? 'Official PLU Email' : 'Cadre Username or Official Email'}
@@ -114,51 +193,55 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
             </div>
           </div>
 
-          <div>
-            <label className="block text-slate-300 font-bold mb-1">Password</label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                placeholder="Enter password..."
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-10 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+          {recoveryMode ? (
+            <>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">New password</label>
+                <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono" />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">Confirm new password</label>
+                <input type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Enter the new password again" className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono" />
+              </div>
+            </>
+          ) : !resetMode ? (
+            <div>
+              <label className="block text-slate-300 font-bold mb-1">Password</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                <input type={showPassword ? 'text' : 'password'} required autoComplete="current-password" placeholder="Enter password..." value={password} onChange={(e) => setPassword(e.target.value)} className="w-full pl-9 pr-10 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono" />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-2.5 text-slate-400 hover:text-white">
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="text-slate-300 text-xs">Enter your official PLU email above. We will send a secure password-reset link if the account exists.</p>
+          )}
 
-          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-3.5 h-3.5 accent-amber-400 rounded"
-              />
-              <span>Keep session authenticated</span>
-            </label>
-            <span>Password reset unavailable</span>
-          </div>
+          {!recoveryMode && !resetMode && (
+            <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="w-3.5 h-3.5 accent-amber-400 rounded" />
+                <span>Keep session authenticated</span>
+              </label>
+              {SUPABASE_AUTH_CONFIGURED && (
+                <button type="button" onClick={() => { setResetMode(true); setResetMessage(''); setErrorMessage(''); }} className="text-amber-400 hover:text-amber-300 underline">
+                  Forgot password?
+                </button>
+              )}
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-slate-950 font-black rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs sm:text-sm disabled:opacity-50 cursor-pointer mt-2"
-          >
-            <span>{isLoading ? 'Signing in...' : 'Sign in'}</span>
+          <button type="submit" disabled={isLoading} className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 text-slate-950 font-black rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-xs sm:text-sm disabled:opacity-50 cursor-pointer mt-2">
+            <span>{isLoading ? 'Please wait...' : recoveryMode ? 'Update password' : resetMode ? 'Send reset link' : 'Sign in'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
+          {(resetMode || recoveryMode) && (
+            <button type="button" onClick={() => { setResetMode(false); setRecoveryMode(false); setResetMessage(''); setErrorMessage(''); }} className="w-full text-xs text-slate-400 hover:text-white">
+              Back to sign in
+            </button>
+          )}
         </form>
 
         {import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE !== 'api' && !SUPABASE_AUTH_CONFIGURED && (
