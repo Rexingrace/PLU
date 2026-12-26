@@ -33,7 +33,9 @@ const MainLayout: React.FC = () => {
   const { members, applications } = useApp();
 
   const [currentView, setCurrentView] = useState<string>('dashboard');
-  const [showLoginView, setShowLoginView] = useState<boolean>(false);
+  const [showLoginView, setShowLoginView] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  );
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState<boolean>(false);
