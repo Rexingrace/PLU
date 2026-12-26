@@ -2,6 +2,11 @@ name: Import PLU source batches
 
 on:
   workflow_dispatch:
+  push:
+    branches: [Plu.re]
+    paths:
+      - "PLU-source-*.zip"
+      - ".github/workflows/import-plu-source-batches.yml"
 
 permissions:
   contents: write
