@@ -306,7 +306,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (!supabase) throw new Error('Supabase is not configured.');
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
-          if (data.session?.user) setUser(await loadProfile(data.session.user));
+          if (window.location.hash.includes('type=recovery')) setUser(null);
+          else if (data.session?.user) setUser(await loadProfile(data.session.user));
           else setUser(null);
         } catch (error) {
           console.error('Unable to restore the Supabase session/profile.', error);
@@ -319,8 +320,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let unsubscribe: (() => void) | undefined;
       void import('../lib/supabase').then(({ supabase }) => {
         if (!supabase || !active) return;
-        const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
           if (initialLoad) return;
+          if (event === 'PASSWORD_RECOVERY') { setUser(null); setIsAuthLoading(false); return; }
           if (!session?.user) { setUser(null); setIsAuthLoading(false); return; }
           setIsAuthLoading(true);
           window.setTimeout(() => {
