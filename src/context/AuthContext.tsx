@@ -278,9 +278,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() =>
-    API_MODE ? null : readStoredDevelopmentUser()
+    (API_MODE || SUPABASE_MODE) ? null : readStoredDevelopmentUser()
   );
-  const [isAuthLoading, setIsAuthLoading] = useState(API_MODE);
+  const [isAuthLoading, setIsAuthLoading] = useState(API_MODE || SUPABASE_MODE);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
   const [rememberSession, setRememberSession] = useState(
     () => readStoredUsername('local') !== null
@@ -355,7 +355,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    if (API_MODE) return;
+    if (API_MODE || SUPABASE_MODE) return;
     clearStoredUsername('local');
     clearStoredUsername('session');
     if (user) {
@@ -461,7 +461,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchRole = (newRole: Role) => {
-    if (API_MODE || user?.username !== 'administrator') return;
+    if (API_MODE || SUPABASE_MODE || user?.username !== 'administrator') return;
     const updated: User = {
       ...user,
       role: newRole,
