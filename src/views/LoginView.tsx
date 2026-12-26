@@ -16,6 +16,8 @@ interface LoginViewProps {
   onBackToPublic?: () => void;
 }
 
+const SUPABASE_AUTH_CONFIGURED = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) && import.meta.env.VITE_AUTH_MODE !== 'api';
+
 export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   const { login } = useAuth();
 
@@ -88,7 +90,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
 
         {(!import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api') && (
           <div className="p-3 bg-blue-950/60 border border-blue-800 rounded-xl text-xs text-blue-200" role="status">
-            Sign-in is handled by the server authentication service. Local development accounts are disabled.
+            Sign-in is handled by Supabase Auth. Use the official email address assigned to your PLU account.
           </div>
         )}
 
@@ -96,15 +98,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-bold mb-1">
-              Cadre Username or Official Email
+              {SUPABASE_AUTH_CONFIGURED ? 'Official PLU Email' : 'Cadre Username or Official Email'}
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
               <input
                 type="text"
                 required
-                autoComplete="username"
-                placeholder="Enter your username"
+                autoComplete={SUPABASE_AUTH_CONFIGURED ? 'email' : 'username'}
+                placeholder={SUPABASE_AUTH_CONFIGURED ? 'name@example.org' : 'Enter your username'}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -159,7 +161,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
           </button>
         </form>
 
-        {import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE !== 'api' && (
+        {import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE !== 'api' && !SUPABASE_AUTH_CONFIGURED && (
           <div className="pt-3 border-t border-slate-800/80 space-y-2 text-xs">
             <p className="text-[10px] font-bold text-amber-300 uppercase tracking-wider text-center">
               Local development accounts only
@@ -203,7 +205,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
           <span>
             {import.meta.env.DEV
               ? 'Local development authentication'
-              : 'Production authentication service unavailable'}
+              : SUPABASE_AUTH_CONFIGURED ? 'Secure sign-in powered by Supabase Auth' : 'Production authentication service unavailable'}
           </span>
         </div>
       </div>
