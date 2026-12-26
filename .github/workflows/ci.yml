@@ -1,0 +1,34 @@
+name: PLU CI
+
+on:
+  push:
+    branches: [Plu.re]
+    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
+  pull_request:
+    branches: [Plu.re]
+    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plu-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm install --package-lock-only --ignore-scripts && npm ci
+      - name: Type-check frontend and backend
+        run: npm run lint
+      - name: Run backend unit tests
+        run: npm run test:api
+      - name: Build production frontend and API
+        run: npm run build
