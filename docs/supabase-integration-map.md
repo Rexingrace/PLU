@@ -8,7 +8,7 @@ This file is an implementation map, not a claim that every workflow is already c
 - Region: `eu-west-1` (Frankfurt)
 - PostgreSQL: 17
 - Existing public tables: 19; RLS is enabled on all 19.
-- The current tables are empty at inspection time. Do not seed production with invented member or finance records.
+- Record counts and production-data presence were not part of this schema inventory. Do not seed or overwrite existing records; establish a verified backup and data inventory before migration.
 
 ## Existing data model areas
 The existing schema already includes identity/profile and organization structures (`user_profiles`, `org_units`), people and membership (`people`, `membership_applications`, `members`), communications (`messages`, `internal_memos`, `memo_recipients`), documents (`documents`), finance (`finance_accounts`, `finance_transactions`), operations (`programme_events`, `organizational_vacancies`, `meeting_records`), and controls (`audit_events`, `sync_receipts`).
