@@ -1,0 +1,7 @@
+{
+  "name": "PLU PPRMS - Party Recruitment & Performance Management System",
+  "description": "Comprehensive Party Recruitment & Performance Management System for Patriotic League of Uganda (PLU Ground Cadre) featuring real-time membership lifecycle, credential verification, national & diaspora analytics, and tamper-evident statistical ledger.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
