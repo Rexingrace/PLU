@@ -2,10 +2,10 @@ name: PLU CI
 
 on:
   push:
-    branches: [Plu.re]
+    branches: [Plu.re, main]
     paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
   pull_request:
-    branches: [Plu.re]
+    branches: [Plu.re, main]
     paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
 
 permissions:
