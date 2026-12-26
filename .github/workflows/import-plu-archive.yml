@@ -25,7 +25,7 @@ jobs:
           ref: Plu.re
           fetch-depth: 0
 
-      - name: Validate and extract source archive
+      - name: Validate, extract and classify archive files
         env:
           ARCHIVE_PATH: ${{ inputs.archive_path }}
         run: |
@@ -36,11 +36,28 @@ jobs:
           archive = Path(os.environ["ARCHIVE_PATH"])
           if not archive.is_file():
               raise SystemExit(f"Archive not found: {archive}")
-          target = Path("imported-source")
-          target.mkdir(exist_ok=True)
-
+          source = Path("imported-source")
+          source.mkdir(exist_ok=True)
+          groups = {f"batch-{i}": [] for i in range(6)}
           blocked = {"node_modules", "dist", ".git", "coverage", ".next", ".turbo", "__pycache__"}
-          extracted = 0
+          count = 0
+
+          def group_for(path):
+              p = path.as_posix()
+              if p.startswith(("backend/", "docs/")) or p.split("/")[0] in {
+                  ".github", ".vscode"
+              } or "/" not in p or p.startswith(("package", "tsconfig", "vite.config")):
+                  return "batch-0"
+              if p in {"src/App.tsx", "src/main.tsx", "src/index.css", "src/types/index.ts"} or p.startswith(("src/context/", "src/data/")):
+                  return "batch-1"
+              if p.startswith(("src/components/common/", "src/components/communication/", "src/components/layout/", "src/utils/")):
+                  return "batch-2"
+              if p.startswith("src/views/") and any(x in p for x in ("MembersView", "ApprovalCenter", "VerificationCenter", "LoginView")):
+                  return "batch-3"
+              if p.startswith("src/components/modals/") and any(x in p for x in ("Member", "Registration", "ProfilePicture")):
+                  return "batch-3"
+              return "batch-4"
+
           with zipfile.ZipFile(archive) as z:
               for info in z.infolist():
                   if info.is_dir():
@@ -52,48 +69,48 @@ jobs:
                   parts = list(p.parts)
                   if parts and parts[0].lower() in {"plu", "package"}:
                       parts = parts[1:]
-                  if not parts:
-                      continue
-                  if any(part in blocked for part in parts):
+                  if not parts or any(part in blocked for part in parts):
                       continue
                   name = parts[-1]
-                  if name == ".env" or name.startswith(".env.") and name != ".env.example":
+                  if name == ".env" or (name.startswith(".env.") and name != ".env.example"):
                       continue
                   if name in {".DS_Store", "Thumbs.db"}:
                       continue
                   rel = Path(*parts)
-                  destination = target / rel
-                  destination.parent.mkdir(parents=True, exist_ok=True)
-                  destination.write_bytes(z.read(info))
-                  extracted += 1
-          if extracted == 0:
+                  dest = source / rel
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(info))
+                  groups[group_for(rel)].append(rel.as_posix())
+                  count += 1
+
+          if not count:
               raise SystemExit("No eligible source files found in archive.")
-          print(f"Extracted {extracted} eligible files.")
+          for key, paths in groups.items():
+              Path(f"/tmp/{key}.paths").write_bytes(b"".join(p.encode() + b"\0" for p in paths))
+          print(f"Extracted {count} eligible source files into {sum(bool(v) for v in groups.values())} logical groups.")
           PY
+          cp -a imported-source/. .
+          rm -rf imported-source
 
-      - name: Commit foundation and backend
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add imported-source/. ':!imported-source/src/**' ':!imported-source/public/**'
-          if ! git diff --cached --quiet; then
-            mkdir -p .
-            cp -a imported-source/. .
-            rm -rf imported-source
-            git add -A
-            git commit -m "chore: import PLU foundation and backend source"
-            git push origin Plu.re
-          else
-            cp -a imported-source/. .
-            rm -rf imported-source
-          fi
-
-      - name: Commit frontend source in logical batches
+      - name: Commit source in small logical batches
         run: |
           set -e
-          if [ -d imported-source ]; then cp -a imported-source/. .; rm -rf imported-source; fi
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "feat: import PLU application source in incremental batches"
-            git push origin Plu.re
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          messages=(
+            "chore: import PLU foundation and backend"
+            "feat: import PLU application shell and contexts"
+            "feat: import PLU shared components and communications"
+            "feat: import PLU membership and verification"
+            "feat: import PLU operations, finance and reporting"
+          )
+          for i in 0 1 2 3 4; do
+            manifest="/tmp/batch-$i.paths"
+            if [ -s "$manifest" ]; then
+              git add -A --pathspec-from-file="$manifest" --pathspec-file-nul
+              if ! git diff --cached --quiet; then
+                git commit -m "${messages[$i]}"
+                git push origin Plu.re
+              fi
+            fi
+          done
