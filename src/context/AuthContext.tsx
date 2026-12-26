@@ -321,8 +321,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void import('../lib/supabase').then(({ supabase }) => {
         if (!supabase || !active) return;
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
-          if (initialLoad) return;
           if (event === 'PASSWORD_RECOVERY') { setUser(null); setIsAuthLoading(false); return; }
+          if (initialLoad) return;
           if (!session?.user) { setUser(null); setIsAuthLoading(false); return; }
           setIsAuthLoading(true);
           window.setTimeout(() => {
