@@ -128,7 +128,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ],
 };
 
-const API_MODE = !import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api';
+const SUPABASE_MODE = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) && import.meta.env.VITE_AUTH_MODE !== 'api';
+const API_MODE = !SUPABASE_MODE && (!import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api');
 const API_ROLES: Role[] = [
   'Admin',
   'Secretary',
@@ -139,6 +140,30 @@ const API_ROLES: Role[] = [
   'National Leadership',
 ];
 const API_PERMISSIONS = [...new Set(Object.values(ROLE_PERMISSIONS).flat())];
+
+const SUPABASE_ROLE_MAP: Record<string, Role> = {
+  administrator: 'Admin', secretary: 'Secretary', mobilizer: 'Mobilizer',
+  district: 'District Officer', finance: 'Finance Officer', member: 'Member',
+  leadership: 'National Leadership',
+};
+
+const parseSupabaseProfile = (profile: Record<string, unknown>): User => {
+  const role = typeof profile.role === 'string' ? SUPABASE_ROLE_MAP[profile.role] : undefined;
+  if (typeof profile.id !== 'string' || typeof profile.display_name !== 'string' || !role) {
+    throw new Error('Your PLU account profile is incomplete or has an unsupported role. Contact an administrator.');
+  }
+  const email = typeof profile.email === 'string' ? profile.email : '';
+  const scopeType = typeof profile.scope_type === 'string' ? profile.scope_type : undefined;
+  const scopeId = typeof profile.scope_id === 'string' ? profile.scope_id : undefined;
+  return {
+    id: profile.id, username: email.includes('@') ? email.split('@')[0] : email,
+    name: profile.display_name, email, role, permissions: ROLE_PERMISSIONS[role],
+    ...(typeof profile.phone === 'string' ? { phone: profile.phone } : {}),
+    ...(typeof profile.avatar_path === 'string' ? { avatarUrl: profile.avatar_path } : {}),
+    ...(scopeType ? { scopeType, scopeId: scopeId ?? '' } : {}),
+    ...(scopeType === 'district' && scopeId ? { district: scopeId } : {}),
+  };
+};
 
 const parseApiUser = (value: unknown): User => {
   if (!value || typeof value !== 'object') {
@@ -262,37 +287,71 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   useEffect(() => {
-    if (!API_MODE) return;
+    if (SUPABASE_MODE) {
+      let active = true;
+      let initialLoad = true;
+      const loadProfile = async (authUser: { id: string; email?: string }) => {
+        const { supabase } = await import('../lib/supabase');
+        if (!supabase) throw new Error('Supabase is not configured.');
+        const { data, error } = await supabase.from('user_profiles')
+          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id')
+          .eq('id', authUser.id).single();
+        if (error) throw error;
+        if (!data) throw new Error('No PLU profile is linked to this account.');
+        return parseSupabaseProfile({ ...data, email: data.email ?? authUser.email ?? '' });
+      };
+      void (async () => {
+        try {
+          const { supabase } = await import('../lib/supabase');
+          if (!supabase) throw new Error('Supabase is not configured.');
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          if (data.session?.user) setUser(await loadProfile(data.session.user));
+          else setUser(null);
+        } catch (error) {
+          console.error('Unable to restore the Supabase session/profile.', error);
+          if (active) setUser(null);
+        } finally {
+          initialLoad = false;
+          if (active) setIsAuthLoading(false);
+        }
+      })();
+      let unsubscribe: (() => void) | undefined;
+      void import('../lib/supabase').then(({ supabase }) => {
+        if (!supabase || !active) return;
+        const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (initialLoad) return;
+          if (!session?.user) { setUser(null); setIsAuthLoading(false); return; }
+          setIsAuthLoading(true);
+          window.setTimeout(() => {
+            void loadProfile(session.user).then((profile) => {
+              if (active) setUser(profile);
+            }).catch((error) => {
+              console.error('Unable to load the PLU account profile.', error);
+              if (active) setUser(null);
+            }).finally(() => { if (active) setIsAuthLoading(false); });
+          }, 0);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+      });
+      return () => { active = false; unsubscribe?.(); };
+    }
+    if (!API_MODE) { setIsAuthLoading(false); return; }
     let active = true;
-
     void fetch('/api/auth/me', { credentials: 'same-origin' })
       .then(async (response) => {
         if (response.status === 401) return;
         if (!response.ok) throw new Error(`Authentication service returned HTTP ${response.status}.`);
         const result: unknown = await response.json();
-        if (!result || typeof result !== 'object') {
-          throw new Error('The authentication service returned an invalid session.');
-        }
+        if (!result || typeof result !== 'object') throw new Error('The authentication service returned an invalid session.');
         const payload = result as Record<string, unknown>;
-        if (typeof payload.csrfToken !== 'string') {
-          throw new Error('The authentication service omitted the request token.');
-        }
+        if (typeof payload.csrfToken !== 'string') throw new Error('The authentication service omitted the request token.');
         const authenticatedUser = parseApiUser(payload.user);
-        if (active) {
-          setUser(authenticatedUser);
-          setCsrfToken(payload.csrfToken);
-        }
+        if (active) { setUser(authenticatedUser); setCsrfToken(payload.csrfToken); }
       })
-      .catch((error: unknown) => {
-        console.error('Unable to restore the server-managed session.', error);
-      })
-      .finally(() => {
-        if (active) setIsAuthLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+      .catch((error: unknown) => console.error('Unable to restore the server-managed session.', error))
+      .finally(() => { if (active) setIsAuthLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -317,90 +376,88 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user, rememberSession]);
 
   const login = async (username: string, pass: string, rememberMe = true) => {
+    if (SUPABASE_MODE) {
+      try {
+        const { supabase } = await import('../lib/supabase');
+        if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+        const email = username.trim().toLowerCase();
+        if (!email.includes('@')) return { success: false, error: 'Enter the email address registered to your PLU account.' };
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+        if (error) return { success: false, error: error.message };
+        if (!data.user) return { success: false, error: 'Supabase did not return an authenticated user.' };
+        const { data: profile, error: profileError } = await supabase.from('user_profiles')
+          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id')
+          .eq('id', data.user.id).single();
+        if (profileError || !profile) {
+          await supabase.auth.signOut();
+          return { success: false, error: 'Your login exists, but no accessible PLU profile is configured. Contact an administrator.' };
+        }
+        setUser(parseSupabaseProfile({ ...profile, email: profile.email ?? data.user.email ?? '' }));
+        return { success: true };
+      } catch (error) {
+        console.error('Supabase sign-in failed.', error);
+        return { success: false, error: 'Unable to sign in. Check your connection and try again.' };
+      }
+    }
     if (API_MODE) {
       try {
         const response = await fetch('/api/auth/login', {
-          method: 'POST',
-          credentials: 'same-origin',
+          method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, password: pass, rememberMe }),
         });
         const result: unknown = await response.json();
         if (!response.ok) {
-          const error =
-            result && typeof result === 'object' && typeof (result as Record<string, unknown>).error === 'string'
-              ? String((result as Record<string, unknown>).error)
-              : `Authentication failed with HTTP ${response.status}.`;
+          const error = result && typeof result === 'object' && typeof (result as Record<string, unknown>).error === 'string'
+            ? String((result as Record<string, unknown>).error) : `Authentication failed with HTTP ${response.status}.`;
           return { success: false, error };
         }
-        if (!result || typeof result !== 'object') {
-          return { success: false, error: 'The authentication service returned an invalid response.' };
-        }
+        if (!result || typeof result !== 'object') return { success: false, error: 'The authentication service returned an invalid response.' };
         const payload = result as Record<string, unknown>;
-        if (typeof payload.csrfToken !== 'string') {
-          return { success: false, error: 'The authentication service omitted the request token.' };
-        }
-        const authenticatedUser = parseApiUser(payload.user);
+        if (typeof payload.csrfToken !== 'string') return { success: false, error: 'The authentication service omitted the request token.' };
         setCsrfToken(payload.csrfToken);
-        setUser(authenticatedUser);
+        setUser(parseApiUser(payload.user));
         return { success: true };
       } catch (error) {
         console.error('Unable to contact the authentication service.', error);
-        return {
-          success: false,
-          error: 'The authentication service is unavailable. Try again later.',
-        };
+        return { success: false, error: 'The authentication service is unavailable. Try again later.' };
       }
     }
-
     const cleanUsername = username.trim().toLowerCase();
     const foundUserEntry = DEVELOPMENT_USERS[cleanUsername];
     if (foundUserEntry && foundUserEntry.password === pass) {
-      setRememberSession(rememberMe);
-      setUser(foundUserEntry.user);
-      return { success: true };
+      setRememberSession(rememberMe); setUser(foundUserEntry.user); return { success: true };
     }
-
-    return {
-      success: false,
-      error: import.meta.env.DEV
-        ? 'Invalid development account credentials.'
-        : 'Authentication is not configured. Contact your system administrator.',
-    };
+    return { success: false, error: import.meta.env.DEV ? 'Invalid development account credentials.' : 'Authentication is not configured. Contact your system administrator.' };
   };
 
   const logout = async () => {
+    if (SUPABASE_MODE) {
+      const { supabase } = await import('../lib/supabase');
+      if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+      const { error } = await supabase.auth.signOut();
+      if (error) return { success: false, error: error.message };
+      setUser(null); return { success: true };
+    }
     if (API_MODE) {
-      if (!csrfToken) {
-        return { success: false, error: 'The server session request token is unavailable. Refresh and try again.' };
-      }
+      if (!csrfToken) return { success: false, error: 'The server session request token is unavailable. Refresh and try again.' };
       try {
         const response = await fetch('/api/auth/logout', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-CSRF-Token': csrfToken },
+          method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken },
         });
         if (!response.ok) {
           const result: unknown = await response.json();
-          const error =
-            result && typeof result === 'object' && typeof (result as Record<string, unknown>).error === 'string'
-              ? String((result as Record<string, unknown>).error)
-              : `Sign out failed with HTTP ${response.status}.`;
+          const error = result && typeof result === 'object' && typeof (result as Record<string, unknown>).error === 'string'
+            ? String((result as Record<string, unknown>).error) : `Sign out failed with HTTP ${response.status}.`;
           return { success: false, error };
         }
-        setUser(null);
-        setCsrfToken(null);
-        return { success: true };
+        setUser(null); setCsrfToken(null); return { success: true };
       } catch (error) {
         console.error('Unable to sign out from the authentication service.', error);
         return { success: false, error: 'The authentication service is unavailable; your session may still be active.' };
       }
     }
-
-    setUser(null);
-    clearStoredUsername('local');
-    clearStoredUsername('session');
-    return { success: true };
+    setUser(null); clearStoredUsername('local'); clearStoredUsername('session'); return { success: true };
   };
 
   const switchRole = (newRole: Role) => {
