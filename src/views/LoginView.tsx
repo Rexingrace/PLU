@@ -35,6 +35,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
+    if (window.location.hash.includes('type=recovery')) {
+      setRecoveryMode(true);
+      setResetMessage('Choose a new password for your PLU account.');
+    }
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
