@@ -30,7 +30,8 @@ export const LocationWorkspace: React.FC = () => {
   const [notice, setNotice] = useState('');
 
   const shareLocation = () => {
-    if (!supabase || !consent || sharing) return;
+    const client = supabase;
+    if (!client || !consent || sharing) return;
     if (!navigator.geolocation) {
       setError('This browser does not support device location.');
       return;
@@ -40,7 +41,7 @@ export const LocationWorkspace: React.FC = () => {
     setNotice('');
     navigator.geolocation.getCurrentPosition(async (position) => {
       const expiresAt = new Date(Date.now() + Number(durationHours) * 60 * 60 * 1000).toISOString();
-      const { error: saveError } = await supabase.rpc('set_my_location_sharing', {
+      const { error: saveError } = await client.rpc('set_my_location_sharing', {
         p_enabled: true,
         p_precision_level: precision,
         p_latitude: position.coords.latitude,
