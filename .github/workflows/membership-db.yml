@@ -60,6 +60,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/organization_hierarchy.sql
+      - name: Run membership authorization and workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/membership_workflow.sql
       - name: Run organizational governance tests
         env:
           PGPASSWORD: postgres
@@ -72,7 +76,3 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/communications_workflow.sql
-      - name: Run membership authorization and workflow tests
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/membership_workflow.sql
