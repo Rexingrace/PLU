@@ -6,8 +6,9 @@ import { OrganizationWorkspace } from './OrganizationWorkspace';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
 import { FinanceWorkspace } from './FinanceWorkspace';
 import { DocumentsWorkspace } from './DocumentsWorkspace';
+import { RecruitmentWorkspace } from './RecruitmentWorkspace';
 
-type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents';
+type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment';
 
 export const PlatformWorkspace: React.FC = () => {
   const { user } = useAuth();
@@ -15,6 +16,7 @@ export const PlatformWorkspace: React.FC = () => {
   const communicationsEnabled = import.meta.env.VITE_ENABLE_COMMUNICATIONS === 'true';
   const financeEnabled = import.meta.env.VITE_ENABLE_FINANCE === 'true';
   const documentsEnabled = import.meta.env.VITE_ENABLE_DOCUMENTS === 'true';
+  const recruitmentEnabled = import.meta.env.VITE_ENABLE_RECRUITMENT === 'true';
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -34,11 +36,12 @@ export const PlatformWorkspace: React.FC = () => {
             {communicationsEnabled ? <button type="button" onClick={() => setActive('communications')} className={active === 'communications' ? 'border-b-2 border-indigo-700 px-3 py-3 text-sm font-semibold text-indigo-800' : 'px-3 py-3 text-sm text-slate-600'}><MessageSquare className="mr-1 inline" size={15} /> Communications</button> : null}
             {financeEnabled && <button type="button" onClick={() => setActive('finance')} className={active === 'finance' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><Landmark className="mr-1 inline" size={15}/> Finance</button>}
             {documentsEnabled && <button type="button" onClick={() => setActive('documents')} className={active === 'documents' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Documents</button>}
+            {recruitmentEnabled && <button type="button" onClick={() => setActive('recruitment')} className={active === 'recruitment' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Recruitment</button>}
           </div>
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
-      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : <MembershipWorkspace />}
+      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : <MembershipWorkspace />}
     </div>
   );
 };
