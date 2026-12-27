@@ -54,10 +54,15 @@ jobs:
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227170000_organization_hierarchy_integrity.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227180000_communications_workflow.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227190000_expand_geographic_hierarchy.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227200000_organizational_governance.sql
       - name: Run organization hierarchy integrity tests
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/organization_hierarchy.sql
+      - name: Run organizational governance tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/organizational_governance.sql
       - name: Run communications workflow tests
         env:
           PGPASSWORD: postgres
