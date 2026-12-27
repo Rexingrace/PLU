@@ -69,7 +69,7 @@ begin
   if p_storage_path is null or length(p_storage_path)>512
      or (storage.foldername(p_storage_path))[1] is distinct from v_user_id::text
      or p_original_filename is null or length(trim(p_original_filename)) not between 1 and 180
-     or p_mime_type not in ('application/pdf','image/jpeg','image/png','image/webp')
+     or coalesce(p_mime_type,'') not in ('application/pdf','image/jpeg','image/png','image/webp')
      or p_size_bytes is null or p_size_bytes<1 or p_size_bytes>10485760
      or p_document_type is null or length(trim(p_document_type)) not between 2 and 64 then
     raise exception 'Invalid document details' using errcode='22023';
@@ -91,6 +91,7 @@ begin
        and (p_org_unit_id is null or not private.can_access_org_unit(p_org_unit_id)) then
       raise exception 'You are not authorized to upload for this member' using errcode='42501';
     end if;
+    v_owner_user_id:=coalesce(v_owner_user_id,v_user_id);
   end if;
   if p_org_unit_id is not null and not private.can_access_org_unit(p_org_unit_id) then
     raise exception 'The document is outside your organizational scope' using errcode='42501';
@@ -132,7 +133,7 @@ begin
   if not found or v_profile.role not in ('administrator','secretary','district') then
     raise exception 'You are not authorized to review documents' using errcode='42501';
   end if;
-  if p_decision not in ('approved','rejected') then
+  if coalesce(p_decision,'') not in ('approved','rejected') then
     raise exception 'Invalid document decision' using errcode='22023';
   end if;
   if p_decision='rejected' and length(trim(coalesce(p_review_notes,'')))<3 then
@@ -189,28 +190,13 @@ using (
     or private.can_access_document_storage_path(name)
   )
 );
-create policy "private documents updated by owner or administrator"
-on storage.objects for update to authenticated
-using (
-  bucket_id='plu-private-documents'
-  and (
-    (storage.foldername(name))[1]=(select auth.uid())::text
-    or exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
-  )
-)
-with check (
-  bucket_id='plu-private-documents'
-  and (
-    (storage.foldername(name))[1]=(select auth.uid())::text
-    or exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
-  )
-);
-create policy "private documents deleted by owner or administrator"
+create policy "private unregistered uploads cleaned by owner"
 on storage.objects for delete to authenticated
 using (
   bucket_id='plu-private-documents'
-  and (
-    (storage.foldername(name))[1]=(select auth.uid())::text
-    or exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+  and not exists (
+    select 1 from public.documents d
+    where d.bucket_id='plu-private-documents' and d.storage_path=storage.objects.name
   )
 );
