@@ -287,10 +287,10 @@ begin
     raise exception 'Enter valid lead details in your assigned organizational scope' using errcode='22023';
   end if;
   v_phone:=regexp_replace(trim(p_phone),'[^0-9+]','','g');
-  if v_phone !~ '^\\+?[0-9]{7,15}$' then
+  if v_phone !~ '^\+?[0-9]{7,15}$' then
     raise exception 'Enter a valid contact number' using errcode='22023';
   end if;
-  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') then
+  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
   end if;
   if p_campaign_id is not null and not exists (
@@ -478,7 +478,7 @@ grant execute on function public.resolve_recruitment_lead_duplicate(uuid,text,te
  then
     raise exception 'Enter a valid contact number' using errcode='22023';
   end if;
-  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') then
+  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
   end if;
   if p_campaign_id is not null and not exists (
@@ -772,7 +772,7 @@ grant execute on function public.update_recruitment_lead_status(uuid,text,text) 
  then
     raise exception 'Enter a valid contact number' using errcode='22023';
   end if;
-  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') then
+  if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
   end if;
   if p_campaign_id is not null and not exists (
