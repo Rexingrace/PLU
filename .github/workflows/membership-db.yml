@@ -64,6 +64,7 @@ jobs:
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143216_recruitment_workflows.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143225_programmes_events_meetings.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143234_account_administration_and_access.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143300_active_session_policy_hardening.sql
       - name: Run organization hierarchy integrity tests
         env:
           PGPASSWORD: postgres
