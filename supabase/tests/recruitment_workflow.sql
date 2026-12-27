@@ -16,10 +16,9 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
 insert into public.recruitment_activities(
-  id,strategy_id,title,description,activity_type,status,location,scheduled_at,
+  strategy_id,title,description,activity_type,status,location,scheduled_at,
   created_by,unit_id,recruiter_user_id
 ) values (
-  'a1000000-0000-4000-8000-000000000001',
   'a0000000-0000-4000-8000-000000000001',
   'Community outreach','Synthetic field activity','community_outreach','planned',
   'Kampala','2026-12-27T08:00:00Z',
@@ -79,7 +78,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 insert into public.recruitment_activity_attendance(
   activity_id,lead_id,attendance_status,recorded_by
 ) values (
-  'a1000000-0000-4000-8000-000000000001',
+  (select id from public.recruitment_activities where title='Community outreach'),
   (select id from public.recruitment_leads where request_id='a2000000-0000-4000-8000-000000000001'),
   'present','10000000-0000-4000-8000-000000000001'
 );
