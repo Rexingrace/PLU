@@ -41,4 +41,4 @@ Keep `VITE_ENABLE_LOCATION_SHARING` disabled until:
 3. The owner/creator exclusion and district-scope tests pass.
 4. The application build and access review pass.
 
-The migration and UI are currently on the feature branch only. This document does not authorize applying them to production.
+The consent-based location migration has been applied to the hosted database. The creator account has been verified and registered. The owner account is still pending identification, so the administrative location RPC remains deliberately locked and the UI feature flag must remain disabled.
