@@ -69,6 +69,10 @@ begin
     raise exception 'Authentication required' using errcode='28000';
   end if;
 
+  if not private.is_active_user() then
+    raise exception 'Account access is inactive' using errcode='42501';
+  end if;
+
   select * into v_actor
   from public.user_profiles
   where id=(select auth.uid())
