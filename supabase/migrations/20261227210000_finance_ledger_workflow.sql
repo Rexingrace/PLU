@@ -87,12 +87,75 @@ with check (
   exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
 );
 
+create or replace function private.guard_finance_account_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.account_code is distinct from old.account_code
+     or new.currency is distinct from old.currency then
+    raise exception 'Account code and currency are immutable';
+  end if;
+  if exists (select 1 from public.finance_ledger_entries e where e.account_id=old.id)
+     and (new.account_class is distinct from old.account_class
+       or new.opening_balance is distinct from old.opening_balance) then
+    raise exception 'Account classification and opening balance cannot change after posting begins';
+  end if;
+  if new.parent_account_id=old.id then
+    raise exception 'An account cannot be its own parent';
+  end if;
+  if new.parent_account_id is not null and exists (
+    with recursive ancestors(id,parent_account_id) as (
+      select a.id,a.parent_account_id from public.finance_accounts a where a.id=new.parent_account_id
+      union all
+      select p.id,p.parent_account_id from public.finance_accounts p join ancestors a on p.id=a.parent_account_id
+    )
+    select 1 from ancestors where id=old.id
+  ) then
+    raise exception 'Account hierarchy cycles are not allowed';
+  end if;
+  return new;
+end;
+$function$;
+
+create or replace function private.audit_finance_account_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
+  values ((select auth.uid()),'finance.account.'||lower(tg_op),'finance_account',
+    case when tg_op='DELETE' then old.id else new.id end,
+    case when tg_op='DELETE' then null else jsonb_build_object(
+      'account_code',new.account_code,'account_class',new.account_class,'currency',new.currency
+    ) end);
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_finance_account_update() from public,anon,authenticated;
+revoke all on function private.audit_finance_account_change() from public,anon,authenticated;
+drop trigger if exists guard_finance_account_update on public.finance_accounts;
+create trigger guard_finance_account_update
+before update on public.finance_accounts
+for each row execute function private.guard_finance_account_update();
+drop trigger if exists audit_finance_account_change on public.finance_accounts;
+create trigger audit_finance_account_change
+after insert or update on public.finance_accounts
+for each row execute function private.audit_finance_account_change();
+
 -- Direct transaction writes are prohibited; all state changes use validated RPCs.
 drop policy if exists "finance transactions submitted by finance users" on public.finance_transactions;
 drop policy if exists "finance transactions updated by finance users" on public.finance_transactions;
-revoke insert,update,delete on public.finance_transactions from authenticated;
-revoke insert,update,delete on public.finance_ledger_entries from authenticated;
-revoke delete on public.finance_accounts from authenticated;
+revoke all on public.finance_transactions from authenticated;
+revoke all on public.finance_ledger_entries from authenticated;
+revoke all on public.finance_accounts from authenticated;
+grant select on public.finance_transactions,public.finance_ledger_entries to authenticated;
+grant select,insert,update on public.finance_accounts to authenticated;
 
 create or replace function public.submit_finance_transaction(
   p_account_id uuid,
@@ -123,8 +186,8 @@ begin
   if not found or v_profile.role not in ('administrator','finance') then
     raise exception 'You are not authorized to submit financial transactions' using errcode='42501';
   end if;
-  if p_transaction_type not in ('income','expense','transfer','adjustment')
-     or p_adjustment_direction not in ('increase','decrease')
+  if coalesce(p_transaction_type,'') not in ('income','expense','transfer','adjustment')
+     or coalesce(p_adjustment_direction,'') not in ('increase','decrease')
      or p_amount is null or p_amount<=0
      or length(trim(coalesce(p_description,''))) not between 3 and 500
      or p_request_id is null
