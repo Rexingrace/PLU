@@ -162,6 +162,8 @@ $audit$;
 
 select 'account administration tests passed' as result;
 
+-- Clear the previous synthetic JWT identity before privileged fixture seeding.
+select set_config('request.jwt.claim.sub','',false);
 
 -- District-scoped delegation: appoint a mobilizer only within the district subtree.
 insert into public.org_units(id,unit_type,name,code,parent_id) values
