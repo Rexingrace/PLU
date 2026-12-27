@@ -7,11 +7,11 @@ insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id)
 ('10000000-0000-4000-8000-000000000008','secretary@test.invalid','Secretary','secretary',null,null)
 on conflict (id) do nothing;
 
-insert into public.finance_accounts(id,account_code,name,currency,opening_balance,is_active)
+insert into public.finance_accounts(id,account_code,name,currency,opening_balance,is_active,account_class)
 values
-('90000000-0000-4000-8000-000000000001','CASH-UGX','Main Cash Account','UGX',0,true),
-('90000000-0000-4000-8000-000000000002','MEM-DUES','Membership Dues Income','UGX',0,true),
-('90000000-0000-4000-8000-000000000003','OFFICE-EXP','Office Expenses','UGX',0,true)
+('90000000-0000-4000-8000-000000000001','CASH-UGX','Main Cash Account','UGX',0,true,'asset'),
+('90000000-0000-4000-8000-000000000002','MEM-DUES','Membership Dues Income','UGX',0,true,'income'),
+('90000000-0000-4000-8000-000000000003','OFFICE-EXP','Office Expenses','UGX',0,true,'expense')
 on conflict (id) do nothing;
 
 set role authenticated;
