@@ -474,10 +474,8 @@ for each row execute function private.audit_recruitment_change();
 revoke all on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) from public,anon;
 revoke all on function public.update_recruitment_lead_status(uuid,text,text) from public,anon;
 revoke all on function public.resolve_recruitment_lead_duplicate(uuid,text,text) from public,anon;
-revoke all on function public.resolve_recruitment_lead_duplicate(uuid,text,text) from public,anon;
 grant execute on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) to authenticated;
 grant execute on function public.update_recruitment_lead_status(uuid,text,text) to authenticated;
-grant execute on function public.resolve_recruitment_lead_duplicate(uuid,text,text) to authenticated;
 grant execute on function public.resolve_recruitment_lead_duplicate(uuid,text,text) to authenticated;
  then
     raise exception 'Enter a valid contact number' using errcode='22023';
