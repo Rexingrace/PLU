@@ -74,7 +74,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     }
     const email = username.trim().toLowerCase();
     if (!email.includes('@')) {
-      setErrorMessage('Enter the official account address assigned to you.');
+      setErrorMessage('Enter the account identifier assigned to you.');
       return;
     }
     setIsLoading(true);
@@ -179,7 +179,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         <form onSubmit={recoveryMode ? handlePasswordUpdate : resetMode ? handleResetRequest : handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-bold mb-1">
-              {resetMode ? 'Account address' : 'Account'}
+              Account ID
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
@@ -187,7 +187,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
                 type="text"
                 required
                 autoComplete={SUPABASE_AUTH_CONFIGURED ? 'email' : 'username'}
-                placeholder={resetMode ? "Enter your official account address" : "Enter your account ID"}
+                placeholder="Enter your account ID"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="plu-login-input w-full pl-9 pr-3 py-2 rounded-xl focus:outline-none"
@@ -218,7 +218,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
               </div>
             </div>
           ) : (
-            <p className="text-slate-300 text-xs">Enter your account identifier to request access recovery.</p>
+            <p className="text-slate-300 text-xs">Enter your account ID to recover access.</p>
           )}
 
           {!recoveryMode && !resetMode && (
