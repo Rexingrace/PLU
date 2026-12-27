@@ -190,7 +190,7 @@ begin
   end if;
 
   select count(distinct recipient_id) into v_count
-  from unnest(p_recipient_user_ids) as recipient_id;
+  from unnest(p_recipient_user_ids) as recipients(recipient_id);
   if v_count <> array_length(p_recipient_user_ids,1) then
     raise exception 'Duplicate memo recipients are not allowed';
   end if;
@@ -208,14 +208,14 @@ begin
 
   insert into public.memo_recipients(memo_id,recipient_user_id)
   select v_memo_id, recipient_id
-  from unnest(p_recipient_user_ids) as recipient_id;
+  from unnest(p_recipient_user_ids) as recipients(recipient_id);
 
   insert into public.notifications(
     recipient_user_id,title,body,category,priority,related_entity_type,related_entity_id
   )
   select recipient_id,'New official PLU memo',left(trim(p_title),180),
     'memo',p_priority,'memo',v_memo_id
-  from unnest(p_recipient_user_ids) as recipient_id;
+  from unnest(p_recipient_user_ids) as recipients(recipient_id);
 
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values (v_user_id,'communication.memo.issued','internal_memo',v_memo_id,
