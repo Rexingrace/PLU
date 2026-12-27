@@ -128,8 +128,9 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ],
 };
 
-const SUPABASE_MODE = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) && import.meta.env.VITE_AUTH_MODE !== 'api';
-const API_MODE = !SUPABASE_MODE && (!import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api');
+const IS_CLOUDFLARE_PREVIEW = typeof window !== 'undefined' && window.location.hostname.endsWith('.workers.dev') && window.location.hostname !== 'plu.pprms.workers.dev';
+const SUPABASE_MODE = !IS_CLOUDFLARE_PREVIEW && Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) && import.meta.env.VITE_AUTH_MODE !== 'api';
+const API_MODE = !IS_CLOUDFLARE_PREVIEW && !SUPABASE_MODE && (!import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api');
 const API_ROLES: Role[] = [
   'Admin',
   'Secretary',
