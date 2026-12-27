@@ -234,7 +234,6 @@ begin
     ) then
       raise exception 'Activity campaign must match its organizational scope';
     end if;
-  end if;
   return new;
 end;
 $function$;
@@ -276,29 +275,22 @@ begin
   select * into v_profile from public.user_profiles where id=v_user_id;
   if not found or v_profile.role not in ('administrator','secretary','district','mobilizer') then
     raise exception 'You are not authorized to register recruitment leads' using errcode='42501';
-  end if;
   if coalesce(p_consent_given,false) is not true then
     raise exception 'Consent is required before recording a recruitment lead' using errcode='22023';
-  end if;
   if length(trim(coalesce(p_full_name,''))) not between 2 and 120
      or length(trim(coalesce(p_phone,''))) not between 8 and 24
      or p_request_id is null or p_unit_id is null
      or not private.can_recruit_in_org_unit(p_unit_id) then
     raise exception 'Enter valid lead details in your assigned organizational scope' using errcode='22023';
-  end if;
   v_phone:=regexp_replace(trim(p_phone),'[^0-9+]','','g');
   if v_phone !~ '^\+?[0-9]{7,15}$' then
-    raise exception 'Enter a valid contact number' using errcode='22023';
-  end if;
   if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
-  end if;
   if p_campaign_id is not null and not exists (
     select 1 from public.recruitment_strategies s
     where s.id=p_campaign_id and (s.unit_id=p_unit_id or s.unit_id is null)
   ) then
     raise exception 'Campaign does not belong to the selected organizational scope' using errcode='23503';
-  end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
   select l.id into v_lead_id from public.recruitment_leads l
@@ -307,12 +299,10 @@ begin
     return query select v_lead_id,(select l.status from public.recruitment_leads l where l.id=v_lead_id),
       (select l.duplicate_of from public.recruitment_leads l where l.id=v_lead_id);
     return;
-  end if;
 
   select decrypted_secret into v_secret from vault.decrypted_secrets where name='plu_nin_hmac_key';
   if v_secret is null or length(v_secret)<32 then
     raise exception 'Recruitment privacy key is not configured' using errcode='55000';
-  end if;
   v_fingerprint:=extensions.hmac(
     convert_to('plu-recruitment-phone-v1:'||v_phone,'UTF8'),
     convert_to(v_secret,'UTF8'),'sha256'
@@ -356,15 +346,12 @@ begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if coalesce(p_status,'') not in ('contacted','application_started','not_interested','invalid') then
     raise exception 'Invalid recruitment lead status' using errcode='22023';
-  end if;
   select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
   if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
   if v_lead.recruiter_user_id<>v_user_id and not private.can_manage_recruitment_unit(v_lead.unit_id) then
     raise exception 'Lead is outside your assigned scope' using errcode='42501';
-  end if;
   if v_lead.status in ('duplicate_review') and p_status<>'invalid' then
     raise exception 'Possible duplicates must be resolved before continuing' using errcode='23514';
-  end if;
   update public.recruitment_leads set status=p_status,updated_at=now()
   where id=p_lead_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
@@ -391,12 +378,10 @@ begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if coalesce(p_decision,'') not in ('distinct','duplicate') or length(trim(coalesce(p_note,'')))<3 then
     raise exception 'Choose a valid duplicate decision and provide a note' using errcode='22023';
-  end if;
   select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
   if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
   if v_lead.status<>'duplicate_review' or not private.can_manage_recruitment_unit(v_lead.unit_id) then
     raise exception 'You are not authorized to resolve this possible duplicate' using errcode='42501';
-  end if;
   update public.recruitment_leads
   set status=case when p_decision='distinct' then 'new' else 'invalid' end,
       duplicate_of=case when p_decision='distinct' then null else duplicate_of end,
@@ -449,7 +434,6 @@ begin
     where a.id=case when tg_op='DELETE' then old.activity_id else new.activity_id end;
   else
     v_unit_id:=case when tg_op='DELETE' then old.unit_id else new.unit_id end;
-  end if;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values((select auth.uid()),'recruitment.'||lower(tg_table_name)||'.'||lower(tg_op),tg_table_name,v_id,
     jsonb_build_object('unit_id',v_unit_id,'status',case when tg_op='DELETE' then null else to_jsonb(new)->>'status' end));
@@ -475,18 +459,13 @@ revoke all on function public.resolve_recruitment_lead_duplicate(uuid,text,text)
 grant execute on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) to authenticated;
 grant execute on function public.update_recruitment_lead_status(uuid,text,text) to authenticated;
 grant execute on function public.resolve_recruitment_lead_duplicate(uuid,text,text) to authenticated;
- then
-    raise exception 'Enter a valid contact number' using errcode='22023';
-  end if;
   if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
-  end if;
   if p_campaign_id is not null and not exists (
     select 1 from public.recruitment_strategies s
     where s.id=p_campaign_id and (s.unit_id=p_unit_id or s.unit_id is null)
   ) then
     raise exception 'Campaign does not belong to the selected organizational scope' using errcode='23503';
-  end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
   select l.id into v_lead_id from public.recruitment_leads l
@@ -495,12 +474,10 @@ grant execute on function public.resolve_recruitment_lead_duplicate(uuid,text,te
     return query select v_lead_id,(select l.status from public.recruitment_leads l where l.id=v_lead_id),
       (select l.duplicate_of from public.recruitment_leads l where l.id=v_lead_id);
     return;
-  end if;
 
   select decrypted_secret into v_secret from vault.decrypted_secrets where name='plu_nin_hmac_key';
   if v_secret is null or length(v_secret)<32 then
     raise exception 'Recruitment privacy key is not configured' using errcode='55000';
-  end if;
   v_fingerprint:=extensions.hmac(
     convert_to('plu-recruitment-phone-v1:'||v_phone,'UTF8'),
     convert_to(v_secret,'UTF8'),'sha256'
@@ -544,15 +521,12 @@ begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if coalesce(p_status,'') not in ('contacted','application_started','not_interested','invalid') then
     raise exception 'Invalid recruitment lead status' using errcode='22023';
-  end if;
   select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
   if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
   if v_lead.recruiter_user_id<>v_user_id and not private.can_manage_recruitment_unit(v_lead.unit_id) then
     raise exception 'Lead is outside your assigned scope' using errcode='42501';
-  end if;
   if v_lead.status in ('duplicate_review') and p_status<>'invalid' then
     raise exception 'Possible duplicates must be resolved before continuing' using errcode='23514';
-  end if;
   update public.recruitment_leads set status=p_status,updated_at=now()
   where id=p_lead_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
@@ -623,13 +597,11 @@ grant execute on function public.submit_recruitment_lead(text,text,text,uuid,uui
 grant execute on function public.update_recruitment_lead_status(uuid,text,text) to authenticated;
 ) then
     raise exception 'Email address is too long' using errcode='22023';
-  end if;
   if p_campaign_id is not null and not exists (
     select 1 from public.recruitment_strategies s
     where s.id=p_campaign_id and (s.unit_id=p_unit_id or s.unit_id is null)
   ) then
     raise exception 'Campaign does not belong to the selected organizational scope' using errcode='23503';
-  end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
   select l.id into v_lead_id from public.recruitment_leads l
@@ -638,12 +610,10 @@ grant execute on function public.update_recruitment_lead_status(uuid,text,text) 
     return query select v_lead_id,(select l.status from public.recruitment_leads l where l.id=v_lead_id),
       (select l.duplicate_of from public.recruitment_leads l where l.id=v_lead_id);
     return;
-  end if;
 
   select decrypted_secret into v_secret from vault.decrypted_secrets where name='plu_nin_hmac_key';
   if v_secret is null or length(v_secret)<32 then
     raise exception 'Recruitment privacy key is not configured' using errcode='55000';
-  end if;
   v_fingerprint:=extensions.hmac(
     convert_to('plu-recruitment-phone-v1:'||v_phone,'UTF8'),
     convert_to(v_secret,'UTF8'),'sha256'
@@ -687,15 +657,12 @@ begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if coalesce(p_status,'') not in ('contacted','application_started','not_interested','invalid') then
     raise exception 'Invalid recruitment lead status' using errcode='22023';
-  end if;
   select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
   if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
   if v_lead.recruiter_user_id<>v_user_id and not private.can_manage_recruitment_unit(v_lead.unit_id) then
     raise exception 'Lead is outside your assigned scope' using errcode='42501';
-  end if;
   if v_lead.status in ('duplicate_review') and p_status<>'invalid' then
     raise exception 'Possible duplicates must be resolved before continuing' using errcode='23514';
-  end if;
   update public.recruitment_leads set status=p_status,updated_at=now()
   where id=p_lead_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
@@ -745,7 +712,6 @@ begin
     where a.id=case when tg_op='DELETE' then old.activity_id else new.activity_id end;
   else
     v_unit_id:=case when tg_op='DELETE' then old.unit_id else new.unit_id end;
-  end if;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values((select auth.uid()),'recruitment.'||lower(tg_table_name)||'.'||lower(tg_op),tg_table_name,v_id,
     jsonb_build_object('unit_id',v_unit_id,'status',case when tg_op='DELETE' then null else to_jsonb(new)->>'status' end));
@@ -769,18 +735,13 @@ revoke all on function public.submit_recruitment_lead(text,text,text,uuid,uuid,b
 revoke all on function public.update_recruitment_lead_status(uuid,text,text) from public,anon;
 grant execute on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) to authenticated;
 grant execute on function public.update_recruitment_lead_status(uuid,text,text) to authenticated;
- then
-    raise exception 'Enter a valid contact number' using errcode='22023';
-  end if;
   if p_email is not null and (length(trim(p_email))>254 or trim(p_email) !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then
     raise exception 'Email address is too long' using errcode='22023';
-  end if;
   if p_campaign_id is not null and not exists (
     select 1 from public.recruitment_strategies s
     where s.id=p_campaign_id and (s.unit_id=p_unit_id or s.unit_id is null)
   ) then
     raise exception 'Campaign does not belong to the selected organizational scope' using errcode='23503';
-  end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
   select l.id into v_lead_id from public.recruitment_leads l
@@ -789,12 +750,10 @@ grant execute on function public.update_recruitment_lead_status(uuid,text,text) 
     return query select v_lead_id,(select l.status from public.recruitment_leads l where l.id=v_lead_id),
       (select l.duplicate_of from public.recruitment_leads l where l.id=v_lead_id);
     return;
-  end if;
 
   select decrypted_secret into v_secret from vault.decrypted_secrets where name='plu_nin_hmac_key';
   if v_secret is null or length(v_secret)<32 then
     raise exception 'Recruitment privacy key is not configured' using errcode='55000';
-  end if;
   v_fingerprint:=extensions.hmac(
     convert_to('plu-recruitment-phone-v1:'||v_phone,'UTF8'),
     convert_to(v_secret,'UTF8'),'sha256'
@@ -838,15 +797,12 @@ begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if coalesce(p_status,'') not in ('contacted','application_started','not_interested','invalid') then
     raise exception 'Invalid recruitment lead status' using errcode='22023';
-  end if;
   select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
   if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
   if v_lead.recruiter_user_id<>v_user_id and not private.can_manage_recruitment_unit(v_lead.unit_id) then
     raise exception 'Lead is outside your assigned scope' using errcode='42501';
-  end if;
   if v_lead.status in ('duplicate_review') and p_status<>'invalid' then
     raise exception 'Possible duplicates must be resolved before continuing' using errcode='23514';
-  end if;
   update public.recruitment_leads set status=p_status,updated_at=now()
   where id=p_lead_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
