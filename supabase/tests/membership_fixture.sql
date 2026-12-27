@@ -12,7 +12,10 @@ insert into auth.users(id) values
 ('10000000-0000-4000-8000-000000000002'),
 ('10000000-0000-4000-8000-000000000003'),
 ('10000000-0000-4000-8000-000000000004'),
-('10000000-0000-4000-8000-000000000005')
+('10000000-0000-4000-8000-000000000005'),
+('10000000-0000-4000-8000-000000000006'),
+('10000000-0000-4000-8000-000000000007'),
+('10000000-0000-4000-8000-000000000008')
 on conflict do nothing;
 create schema if not exists private;
 create role anon nologin;
@@ -205,6 +208,58 @@ for all to authenticated using (
 );
 grant select on public.org_units to authenticated;
 grant insert,update,delete on public.org_units to authenticated;
+
+create table public.finance_accounts (
+  id uuid primary key default gen_random_uuid(),
+  account_code text not null unique,
+  name text not null,
+  currency char(3) not null default 'UGX',
+  opening_balance numeric not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.finance_accounts enable row level security;
+create policy "finance accounts visible to finance roles" on public.finance_accounts
+for select to authenticated using (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','finance','secretary','leadership'))
+);
+
+create table public.finance_transactions (
+  id uuid primary key default gen_random_uuid(),
+  transaction_number text unique,
+  account_id uuid not null references public.finance_accounts(id),
+  transaction_type text not null check (transaction_type in ('income','expense','transfer','adjustment')),
+  amount numeric not null check (amount>0),
+  currency char(3) not null default 'UGX',
+  description text not null,
+  reference text,
+  status text not null default 'draft' check (status in ('draft','submitted','approved','rejected','posted','voided')),
+  created_by uuid not null references auth.users(id),
+  approved_by uuid references auth.users(id),
+  approved_at timestamptz,
+  posted_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (approved_by is null or approved_by<>created_by)
+);
+alter table public.finance_transactions enable row level security;
+create policy "finance transactions visible to finance roles" on public.finance_transactions
+for select to authenticated using (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','finance','secretary','leadership'))
+);
+create policy "finance transactions submitted by finance users" on public.finance_transactions
+for insert to authenticated with check (
+  created_by=(select auth.uid())
+  and exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','finance'))
+);
+create policy "finance transactions updated by finance users" on public.finance_transactions
+for update to authenticated using (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','finance'))
+) with check (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','finance'))
+  and (approved_by is null or approved_by<>created_by)
+);
+grant all on public.finance_accounts,public.finance_transactions to authenticated;
 
 create table public.messages (
  id uuid primary key default gen_random_uuid(),
