@@ -187,6 +187,16 @@ insert into public.members(
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
+do $candidate_visibility$
+begin
+  if not exists(
+    select 1 from public.user_profiles
+    where id='10000000-0000-4000-8000-000000000007'
+  ) then
+    raise exception 'District officer cannot discover a member account in their own district';
+  end if;
+end
+$candidate_visibility$;
 select public.admin_set_scoped_user_role(
   '10000000-0000-4000-8000-000000000007',
   'mobilizer',
