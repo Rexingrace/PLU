@@ -1,9 +1,6 @@
 -- PLU PPRMS: server-backed membership intake and scoped review.
 -- Additive only. This migration is intentionally not applied to production by this change.
 
-create schema if not exists extensions;
-create extension if not exists pgcrypto with schema extensions;
-
 create sequence if not exists public.plu_application_number_seq;
 
 create or replace function public.submit_membership_application(
