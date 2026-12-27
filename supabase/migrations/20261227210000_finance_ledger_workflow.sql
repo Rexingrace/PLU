@@ -396,8 +396,8 @@ begin
     raise exception 'Only posted transactions can be reversed' using errcode='23514';
   end if;
 
-  select id,transaction_number,status into v_reversal_id,v_number,v_existing_status
-  from public.finance_transactions where created_by=v_user_id and request_id=p_request_id;
+  select ft.id,ft.transaction_number,ft.status into v_reversal_id,v_number,v_existing_status
+  from public.finance_transactions ft where ft.created_by=v_user_id and ft.request_id=p_request_id;
   if v_reversal_id is not null then
     return query select v_reversal_id,v_number,v_existing_status;
     return;
