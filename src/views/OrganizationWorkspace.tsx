@@ -1,0 +1,255 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Building2, ChevronDown, Edit3, Loader2, Plus, RefreshCw, Save, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
+
+type UnitType = 'national' | 'region' | 'district' | 'subcounty' | 'parish' | 'village' | 'diaspora_chapter';
+type OrgUnit = {
+  id: string;
+  unit_type: UnitType;
+  name: string;
+  code: string | null;
+  parent_id: string | null;
+  country_code: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+
+const UNIT_LABELS: Record<UnitType, string> = {
+  national: 'National',
+  region: 'Region',
+  district: 'District',
+  subcounty: 'Subcounty',
+  parish: 'Parish',
+  village: 'Village',
+  diaspora_chapter: 'Diaspora chapter',
+};
+
+const PARENT_TYPE: Partial<Record<UnitType, UnitType>> = {
+  region: 'national',
+  district: 'region',
+  subcounty: 'district',
+  parish: 'subcounty',
+  village: 'parish',
+  diaspora_chapter: 'national',
+};
+
+const UNIT_ORDER: UnitType[] = [
+  'national', 'region', 'district', 'subcounty', 'parish', 'village', 'diaspora_chapter',
+];
+
+export const OrganizationWorkspace: React.FC = () => {
+  const { user } = useAuth();
+  const canManage = user?.role === 'Admin' || user?.role === 'Super Admin';
+  const [units, setUnits] = useState<OrgUnit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [unitType, setUnitType] = useState<UnitType>('national');
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [parentId, setParentId] = useState('');
+  const [showForm, setShowForm] = useState(false);
+
+  const loadUnits = useCallback(async () => {
+    if (!supabase) {
+      setError('The Supabase client is not configured in this deployment.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    const { data, error: queryError } = await supabase
+      .from('org_units')
+      .select('id,unit_type,name,code,parent_id,country_code,is_active,created_at')
+      .order('name', { ascending: true });
+    if (queryError) {
+      setError(queryError.message);
+      setUnits([]);
+    } else {
+      setUnits((data ?? []) as OrgUnit[]);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadUnits();
+  }, [loadUnits]);
+
+  const byId = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
+  const parentOptions = useMemo(() => {
+    const expected = PARENT_TYPE[unitType];
+    if (!expected) return [];
+    return units.filter((unit) => unit.unit_type === expected && unit.is_active);
+  }, [units, unitType]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setUnitType('national');
+    setName('');
+    setCode('');
+    setParentId('');
+    setShowForm(false);
+  };
+
+  const startEdit = (unit: OrgUnit) => {
+    setEditingId(unit.id);
+    setUnitType(unit.unit_type);
+    setName(unit.name);
+    setCode(unit.code ?? '');
+    setParentId(unit.parent_id ?? '');
+    setShowForm(true);
+    setError('');
+    setNotice('');
+  };
+
+  const saveUnit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !canManage) return;
+    if (!name.trim()) {
+      setError('Enter an organizational unit name.');
+      return;
+    }
+    if (unitType !== 'national' && !parentId) {
+      setError('Select the correct parent unit before saving.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setNotice('');
+    const payload = {
+      unit_type: unitType,
+      name: name.trim(),
+      code: code.trim() || null,
+      parent_id: unitType === 'national' ? null : parentId,
+      country_code: 'UG',
+    };
+    const result = editingId
+      ? await supabase.from('org_units').update(payload).eq('id', editingId).select('id').single()
+      : await supabase.from('org_units').insert(payload).select('id').single();
+    if (result.error) {
+      setError(result.error.message);
+    } else {
+      setNotice(editingId ? 'Organizational unit updated.' : 'Organizational unit created.');
+      resetForm();
+      await loadUnits();
+    }
+    setSaving(false);
+  };
+
+  const toggleActive = async (unit: OrgUnit) => {
+    if (!supabase || !canManage) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    const { error: updateError } = await supabase
+      .from('org_units')
+      .update({ is_active: !unit.is_active })
+      .eq('id', unit.id);
+    if (updateError) {
+      setError(updateError.message);
+    } else {
+      setNotice(unit.is_active ? 'Unit deactivated.' : 'Unit reactivated.');
+      await loadUnits();
+    }
+    setSaving(false);
+  };
+
+  const sortedUnits = [...units].sort((a, b) => {
+    const order = UNIT_ORDER.indexOf(a.unit_type) - UNIT_ORDER.indexOf(b.unit_type);
+    return order || a.name.localeCompare(b.name);
+  });
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-700">PLU PPRMS · Administration</p>
+            <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold"><Building2 className="h-6 w-6" /> Organizational structure</h1>
+            <p className="mt-1 text-sm text-slate-600">Manage the national-to-local hierarchy and diaspora chapters.</p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void loadUnits()} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-50">
+              <RefreshCw size={16} /> Refresh
+            </button>
+            {canManage && <button type="button" onClick={() => { resetForm(); setShowForm(true); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+              <Plus size={16} /> Add unit
+            </button>}
+          </div>
+        </header>
+
+        {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+        {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+
+        {showForm && canManage && (
+          <form onSubmit={(event) => void saveUnit(event)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-semibold">{editingId ? 'Edit organizational unit' : 'Create organizational unit'}</h2>
+              <button type="button" onClick={resetForm} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Close form"><X size={18} /></button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="space-y-1 text-sm font-medium">Unit type
+                <select value={unitType} onChange={(event) => { setUnitType(event.target.value as UnitType); setParentId(''); }} disabled={Boolean(editingId)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                  {UNIT_ORDER.map((type) => <option key={type} value={type}>{UNIT_LABELS[type]}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1 text-sm font-medium">Name
+                <input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Unit name" />
+              </label>
+              <label className="space-y-1 text-sm font-medium">Code (optional)
+                <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={32} className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Unique unit code" />
+              </label>
+              {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
+                <select value={parentId} onChange={(event) => setParentId(event.target.value)} required className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                  <option value="">Select {UNIT_LABELS[PARENT_TYPE[unitType] ?? 'national'].toLowerCase()}</option>
+                  {parentOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.code ? ` · ${unit.code}` : ''}</option>)}
+                </select>
+              </label>}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600 disabled:opacity-50">
+                {saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />} {editingId ? 'Save changes' : 'Create unit'}
+              </button>
+              <button type="button" onClick={resetForm} className="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button>
+            </div>
+          </form>
+        )}
+
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <div><h2 className="font-semibold">Organizational units</h2><p className="text-xs text-slate-500">{units.length} units · server-backed records</p></div>
+            {loading && <Loader2 className="animate-spin text-slate-500" size={18} />}
+          </div>
+          {loading ? <p className="p-8 text-center text-sm text-slate-500">Loading organizational units…</p> : units.length === 0 ? (
+            <div className="p-10 text-center"><Building2 className="mx-auto mb-3 text-slate-400" size={30} /><p className="font-medium">No organizational units have been created.</p><p className="mt-1 text-sm text-slate-500">Start by creating the national unit, then add its regions and lower levels.</p></div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent</th><th className="px-4 py-3">Code</th><th className="px-4 py-3">Status</th>{canManage && <th className="px-4 py-3">Actions</th>}</tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sortedUnits.map((unit) => <tr key={unit.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium">{unit.name}</td>
+                    <td className="px-4 py-3">{UNIT_LABELS[unit.unit_type]}</td>
+                    <td className="px-4 py-3 text-slate-600">{unit.parent_id ? byId.get(unit.parent_id)?.name ?? 'Unavailable' : '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{unit.code || '—'}</td>
+                    <td className="px-4 py-3"><span className={unit.is_active ? 'rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600'}>{unit.is_active ? 'Active' : 'Inactive'}</span></td>
+                    {canManage && <td className="px-4 py-3"><div className="flex gap-2">
+                      <button type="button" onClick={() => startEdit(unit)} className="rounded-md border border-slate-300 p-2 hover:bg-slate-100" title="Edit unit"><Edit3 size={14} /></button>
+                      <button type="button" disabled={saving} onClick={() => void toggleActive(unit)} className="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-50">{unit.is_active ? 'Deactivate' : 'Activate'}</button>
+                    </div></td>}
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an administrator.</p>}
+        <p className="text-xs text-slate-500">The database validates parent-child relationships, prevents invalid hierarchy changes and protects active children when a parent is deactivated.</p>
+      </div>
+    </main>
+  );
+};
