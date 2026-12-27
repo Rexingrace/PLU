@@ -1,6 +1,10 @@
 -- Disposable PostgreSQL fixture for PLU membership migration tests.
 -- Contains schema only and synthetic identities; never connects to production.
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists vault;
+create table vault.decrypted_secrets(name text primary key, decrypted_secret text not null);
+insert into vault.decrypted_secrets(name,decrypted_secret) values ('plu_nin_hmac_key','test-only-hmac-secret-not-for-production');
 create schema if not exists auth;
 create role anon nologin;
 create role authenticated nologin;
