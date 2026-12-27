@@ -2,13 +2,13 @@ name: PLU membership database tests
 
 on:
   pull_request:
-    branches: [main, Plu.re]
+    branches: [main, Plu.re, feat/membership-approval-workflow]
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
       - '.github/workflows/membership-db.yml'
   push:
-    branches: [feat/membership-approval-workflow]
+    branches: [feat/membership-approval-workflow, feat/full-pprms-platform]
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
