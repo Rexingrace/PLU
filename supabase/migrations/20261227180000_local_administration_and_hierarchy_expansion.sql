@@ -190,7 +190,7 @@ begin
   returning id into v_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values((select auth.uid()),'organization.local_unit_created','org_unit',v_id,
-    jsonb_build_object('unit_type',p_unit_type,'name',trim(p_name),'parent_id',p_parent_id));
+    jsonb_build_object('unit_type',p_unit_type,'name',trim(p_name),'code',nullif(trim(p_code),''),'parent_id',p_parent_id,'country_code',upper(coalesce(nullif(trim(p_country_code),''),'UG'))));
   return v_id;
 end;
 $function$;
