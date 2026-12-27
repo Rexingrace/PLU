@@ -71,7 +71,7 @@ const MainLayout: React.FC = () => {
   if (isAuthLoading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <p role="status" className="text-sm text-slate-300">Checking server-managed session...</p>
+        <p role="status" className="text-sm text-slate-300">Preparing your workspace...</p>
       </div>
     );
   }
@@ -100,8 +100,7 @@ const MainLayout: React.FC = () => {
         <section className="max-w-xl rounded-2xl border border-amber-300 bg-white p-8 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900">PLU PPRMS foundation is running</h1>
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            Server-managed authentication is connected, but this deployment is not configured
-            for the Supabase membership workspace. Do not enter organizational records here.
+            Your organizational workspace is temporarily unavailable. Please contact your PLU administrator.
           </p>
           {authServiceMessage && (
             <p role="alert" className="mt-3 text-sm text-red-700">{authServiceMessage}</p>
