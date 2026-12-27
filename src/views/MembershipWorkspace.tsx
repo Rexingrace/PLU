@@ -70,7 +70,7 @@ export const MembershipWorkspace: React.FC = () => {
     if (!supabase) return;
     setError(''); setNotice(''); setDuplicate('');
     if (nin.trim().length !== 14) {
-      setError('Enter the 14-character Ugandan NIN. It is protected by server-side fingerprinting and is not stored in plain text.');
+      setError('Enter the 14-character Ugandan NIN.');
       return;
     }
     if (!fullName.trim() || !phone.trim() || !district.trim()) {
@@ -107,7 +107,7 @@ export const MembershipWorkspace: React.FC = () => {
         await refresh();
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Registration could not be submitted.');
+      setError('Registration could not be submitted. Check the details and try again.');
     } finally {
       setBusy(false);
     }
@@ -140,7 +140,7 @@ export const MembershipWorkspace: React.FC = () => {
       }
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The review action failed.');
+      setError('The review action could not be completed. Check your assigned permissions.');
     } finally {
       setBusy(false);
     }
@@ -148,16 +148,16 @@ export const MembershipWorkspace: React.FC = () => {
 
   const signOut = async () => {
     const result = await logout();
-    if (!result.success) setError(result.error || 'Unable to sign out.');
+    if (!result.success) setError('Unable to sign out. Please try again.');
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900 px-4 py-4 sm:px-8 flex items-center justify-between">
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-8 flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-amber-400">PLU PPRMS</p>
           <h1 className="text-xl font-bold">Membership Operations</h1>
-          <p className="text-xs text-slate-400">{user?.name} · {user?.role} · {user?.scopeType || 'Assigned scope'}</p>
+          <p className="text-xs text-slate-500">{user?.name} · {user?.role} · {user?.scopeType || 'Assigned scope'}</p>
         </div>
         <button onClick={() => void signOut()} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800">
           <LogOut size={16} /> Sign out
