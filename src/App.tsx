@@ -27,7 +27,7 @@ import { ReportsView } from './views/ReportsView';
 import { AuditLedgerView } from './views/AuditLedgerView';
 import { SettingsView } from './views/SettingsView';
 import { PublicWebsiteView } from './views/PublicWebsiteView';
-import { MembershipWorkspace } from './views/MembershipWorkspace';
+import { PlatformWorkspace } from './views/PlatformWorkspace';
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading, logout, user } = useAuth();
@@ -102,7 +102,7 @@ const MainLayout: React.FC = () => {
   // Production Supabase deployments expose only the membership module until
   // the remaining operational modules have their own server-backed releases.
   if (!import.meta.env.DEV) {
-    return <MembershipWorkspace />;
+    return <PlatformWorkspace />;
   }
 
   // When logged-in user requests to view the public site
