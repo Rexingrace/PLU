@@ -302,7 +302,7 @@ export const OrganizationWorkspace: React.FC = () => {
 
         {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an administrator.</p>}
         <p className="text-xs text-slate-500">Uganda and diaspora structures are managed independently. Database rules validate each parent-child relationship, prevent hierarchy cycles and preserve active descendants. Historical transfers and appointments are maintained separately from a person's canonical identity.</p>
-        </>
+        </>}
       </div>
     </main>
   );
