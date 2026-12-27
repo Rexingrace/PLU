@@ -28,10 +28,27 @@ import { AuditLedgerView } from './views/AuditLedgerView';
 import { SettingsView } from './views/SettingsView';
 import { PublicWebsiteView } from './views/PublicWebsiteView';
 import { PlatformWorkspace } from './views/PlatformWorkspace';
+import { isCloudflarePreview } from './lib/supabase';
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading, logout, user } = useAuth();
   const { members, applications } = useApp();
+
+  if (isCloudflarePreview) {
+    return (
+      <main className="min-h-screen bg-slate-950 px-5 py-16 text-white">
+        <section className="mx-auto max-w-3xl rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">PLU PPRMS · Preview build</p>
+          <h1 className="mt-3 text-3xl font-bold">Platform preview</h1>
+          <p className="mt-4 leading-7 text-slate-300">This preview is intentionally disconnected from the live PLU database and authentication service. It is safe for reviewing the build, but operational actions and real member records are unavailable here.</p>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2">
+            {['Membership and identity','Organizational structure','Communications and memos','Finance and approvals','Verification and documents','Reports and administration'].map((item) => <div key={item} className="rounded-xl border border-white/10 bg-black/20 p-4 text-sm">{item}</div>)}
+          </div>
+          <p className="mt-7 text-xs text-slate-400">Preview data isolation is enforced in the client. Production access remains at <a className="underline" href="https://plu.pprms.workers.dev">plu.pprms.workers.dev</a>.</p>
+        </section>
+      </main>
+    );
+  }
 
   const [currentView, setCurrentView] = useState<string>('dashboard');
   const [showLoginView, setShowLoginView] = useState<boolean>(() =>
