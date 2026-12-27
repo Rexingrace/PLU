@@ -97,9 +97,11 @@ begin
     update public.organizational_role_applications
     set member_id='40000000-0000-4000-8000-000000000099'
     where id='60000000-0000-4000-8000-000000000001';
-    raise exception 'Role application identity was mutable';
   exception when raise_exception then null;
   end;
+  if (select member_id from public.organizational_role_applications where id='60000000-0000-4000-8000-000000000001') <> '40000000-0000-4000-8000-000000000001' then
+    raise exception 'Role application identity was mutable';
+  end if;
 
   insert into public.organizational_appointments(
     id,member_id,unit_id,title,start_date,end_date,status,appointed_by,appointment_reference
