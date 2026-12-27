@@ -80,6 +80,21 @@ create index if not exists organizational_committee_members_member_idx
   on public.organizational_committee_members(member_id,end_date);
 
 -- Scope resolution uses the trusted profile table, never user-editable JWT metadata.
+create or replace function private.is_open_org_vacancy(p_vacancy_id uuid,p_unit_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from public.organizational_vacancies v
+    where v.id=p_vacancy_id and v.unit_id=p_unit_id and v.status='open'
+      and (v.opens_at is null or v.opens_at<=now())
+      and (v.closes_at is null or v.closes_at>=now())
+  )
+$function$;
+
 create or replace function private.can_access_org_unit(p_unit_id uuid)
 returns boolean
 language sql
@@ -129,8 +144,10 @@ as $function$
   )
 $function$;
 
+revoke all on function private.is_open_org_vacancy(uuid,uuid) from public,anon;
 revoke all on function private.can_access_org_unit(uuid) from public,anon;
 revoke all on function private.can_manage_org_unit(uuid) from public,anon;
+grant execute on function private.is_open_org_vacancy(uuid,uuid) to authenticated,service_role;
 grant execute on function private.can_access_org_unit(uuid) to authenticated,service_role;
 grant execute on function private.can_manage_org_unit(uuid) to authenticated,service_role;
 
@@ -173,7 +190,7 @@ with check (
     select 1 from public.members m
     where m.id=member_id and m.owner_user_id=(select auth.uid()) and m.status='active'
   )
-  and private.can_access_org_unit(unit_id)
+  and private.is_open_org_vacancy(vacancy_id,unit_id)
 );
 create policy "authorized officers review role applications"
 on public.organizational_role_applications for update to authenticated
@@ -209,13 +226,13 @@ using (false);
 create policy "committees visible within organizational scope"
 on public.organizational_committees for select to authenticated
 using (private.can_access_org_unit(unit_id));
-create policy "committees managed within organizational scope"
-on public.organizational_committees for all to authenticated
+create policy "committees created within organizational scope"
+on public.organizational_committees for insert to authenticated
+with check (private.can_manage_org_unit(unit_id) and created_by=(select auth.uid()));
+create policy "committees updated within organizational scope"
+on public.organizational_committees for update to authenticated
 using (private.can_manage_org_unit(unit_id))
-with check (
-  private.can_manage_org_unit(unit_id)
-  and created_by=(select auth.uid())
-);
+with check (private.can_manage_org_unit(unit_id));
 
 create policy "committee memberships visible within organizational scope"
 on public.organizational_committee_members for select to authenticated
@@ -293,7 +310,8 @@ begin
       else jsonb_build_object('status',to_jsonb(new)->>'status','unit_id',to_jsonb(new)->>'unit_id')
     end
   );
-  return case when tg_op='DELETE' then old else new end;
+  if tg_op='DELETE' then return old; end if;
+  return new;
 end;
 $function$;
 
