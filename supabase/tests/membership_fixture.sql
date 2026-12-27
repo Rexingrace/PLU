@@ -41,6 +41,14 @@ create table public.user_profiles (
   updated_at timestamptz not null default now()
 );
 
+insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id) values
+('10000000-0000-4000-8000-000000000001','registrar@test.invalid','Registrar','mobilizer','district','Kampala'),
+('10000000-0000-4000-8000-000000000002','reviewer@test.invalid','Reviewer','district','district','Kampala'),
+('10000000-0000-4000-8000-000000000003','outsider@test.invalid','Outside reviewer','district','district','Wakiso'),
+('10000000-0000-4000-8000-000000000004','admin@test.invalid','Administrator','administrator',null,null),
+('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala')
+on conflict (id) do nothing;
+
 create table public.people (
   id uuid primary key default gen_random_uuid(),
   person_number text,
