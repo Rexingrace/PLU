@@ -189,10 +189,45 @@ export const OrganizationWorkspace: React.FC = () => {
     setSaving(false);
   };
 
-  const sortedUnits = [...units].filter((unit) => `${unit.name} ${unit.code ?? ''} ${UNIT_LABELS[unit.unit_type]}`.toLowerCase().includes(searchQuery.toLowerCase())).sort((a, b) => {
-    const order = UNIT_ORDER.indexOf(a.unit_type) - UNIT_ORDER.indexOf(b.unit_type);
-    return order || a.name.localeCompare(b.name);
-  });
+  const sortedUnits = useMemo(() => {
+    const children = new Map<string, OrgUnit[]>();
+    const roots: OrgUnit[] = [];
+    for (const unit of units) {
+      if (!unit.parent_id || !byId.has(unit.parent_id)) roots.push(unit);
+      else children.set(unit.parent_id, [...(children.get(unit.parent_id) ?? []), unit]);
+    }
+    const sortBranch = (items: OrgUnit[]) => items.sort((a, b) => {
+      const order = UNIT_ORDER.indexOf(a.unit_type) - UNIT_ORDER.indexOf(b.unit_type);
+      return order || a.name.localeCompare(b.name);
+    });
+    const ordered: OrgUnit[] = [];
+    const visited = new Set<string>();
+    const visit = (unit: OrgUnit) => {
+      if (visited.has(unit.id)) return;
+      visited.add(unit.id);
+      ordered.push(unit);
+      for (const child of sortBranch([...(children.get(unit.id) ?? [])])) visit(child);
+    };
+    for (const root of sortBranch([...roots])) visit(root);
+    // Keep malformed/orphaned legacy rows visible for administrators to resolve.
+    for (const unit of units) if (!visited.has(unit.id)) visit(unit);
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return ordered;
+    const matches = new Set(ordered.filter((unit) =>
+      `${unit.name} ${unit.code ?? ''} ${UNIT_LABELS[unit.unit_type]}`.toLowerCase().includes(query)
+    ).map((unit) => unit.id));
+    // Include each matching unit's ancestors so search results retain their place in the tree.
+    for (const unit of ordered) {
+      if (!matches.has(unit.id)) continue;
+      let parentId = unit.parent_id;
+      while (parentId) {
+        if (matches.has(parentId)) break;
+        matches.add(parentId);
+        parentId = byId.get(parentId)?.parent_id ?? null;
+      }
+    }
+    return ordered.filter((unit) => matches.has(unit.id));
+  }, [units, byId, searchQuery]);
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
