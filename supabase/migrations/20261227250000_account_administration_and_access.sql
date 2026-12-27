@@ -123,6 +123,18 @@ revoke all on function private.has_role(text[]) from public,anon;
 grant execute on function private.jwt_role() to authenticated,service_role;
 grant execute on function private.has_role(text[]) to authenticated,service_role;
 
+create or replace function private.is_staff()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $function$
+  select private.has_role(array['administrator','secretary','mobilizer','district','finance','leadership'])
+$function$;
+revoke all on function private.is_staff() from public,anon;
+grant execute on function private.is_staff() to authenticated,service_role;
+
+
 create or replace function private.can_review_membership_scope(
   p_region text,
   p_district text
@@ -221,6 +233,92 @@ on public.members for select to authenticated
 using (
   private.is_active_user()
   and private.can_access_record(region,district,owner_user_id)
+);
+
+-- Preserve owner/recipient convenience while ensuring inactive accounts see no operational data.
+drop policy if exists "messages visible to sender or recipient" on public.messages;
+create policy "messages visible to active sender or recipient"
+on public.messages for select to authenticated
+using (
+  private.is_active_user()
+  and (sender_user_id=(select auth.uid()) or recipient_user_id=(select auth.uid()))
+);
+
+drop policy if exists "memos visible to author or recipient" on public.internal_memos;
+create policy "memos visible to active author or recipient"
+on public.internal_memos for select to authenticated
+using (
+  private.is_active_user()
+  and (
+    created_by=(select auth.uid())
+    or private.is_memo_recipient(id,(select auth.uid()))
+    or private.has_role(array['administrator','secretary'])
+  )
+);
+
+drop policy if exists "memo recipients visible to recipient or author" on public.memo_recipients;
+create policy "memo recipients visible to active recipient or author"
+on public.memo_recipients for select to authenticated
+using (
+  private.is_active_user()
+  and (
+    recipient_user_id=(select auth.uid())
+    or private.is_memo_author(memo_id,(select auth.uid()))
+  )
+);
+
+drop policy if exists "notifications owned by recipient" on public.notifications;
+create policy "notifications owned by active recipient"
+on public.notifications for select to authenticated
+using (private.is_active_user() and recipient_user_id=(select auth.uid()));
+
+drop policy if exists "notifications updated by recipient" on public.notifications;
+create policy "notifications updated by active recipient"
+on public.notifications for update to authenticated
+using (private.is_active_user() and recipient_user_id=(select auth.uid()))
+with check (private.is_active_user() and recipient_user_id=(select auth.uid()));
+
+drop policy if exists "notifications deleted by recipient" on public.notifications;
+create policy "notifications deleted by active recipient"
+on public.notifications for delete to authenticated
+using (private.is_active_user() and recipient_user_id=(select auth.uid()));
+
+drop policy if exists "sync receipts owned by user" on public.sync_receipts;
+create policy "sync receipts owned by active user"
+on public.sync_receipts for select to authenticated
+using (private.is_active_user() and user_id=(select auth.uid()));
+
+drop policy if exists "sync receipts created by user" on public.sync_receipts;
+create policy "sync receipts created by active user"
+on public.sync_receipts for insert to authenticated
+with check (private.is_active_user() and user_id=(select auth.uid()));
+
+drop policy if exists "plu member media owner access" on storage.objects;
+create policy "plu member media active owner access"
+on storage.objects for all to authenticated
+using (
+  private.is_active_user()
+  and bucket_id='plu-member-media'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+)
+with check (
+  private.is_active_user()
+  and bucket_id='plu-member-media'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+);
+
+drop policy if exists "plu profile media owner access" on storage.objects;
+create policy "plu profile media active owner access"
+on storage.objects for all to authenticated
+using (
+  private.is_active_user()
+  and bucket_id='plu-profile-media'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
+)
+with check (
+  private.is_active_user()
+  and bucket_id='plu-profile-media'
+  and (storage.foldername(name))[1]=(select auth.uid())::text
 );
 
 
