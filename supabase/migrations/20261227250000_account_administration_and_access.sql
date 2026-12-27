@@ -239,11 +239,7 @@ create policy "active profiles visible to owner or account administrators"
 on public.user_profiles for select to authenticated
 using (
   id=(select auth.uid())
-  or (private.is_active_user() and exists(
-    select 1 from public.user_profiles actor
-    where actor.id=(select auth.uid()) and actor.is_active is true
-      and actor.role in ('administrator','super_administrator','secretary')
-  ))
+  or private.can_manage_user_accounts()
 );
 create policy "users update only their public profile fields"
 on public.user_profiles for update to authenticated
