@@ -53,7 +53,7 @@ export const CommunicationsWorkspace: React.FC = () => {
 
   const load = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured for this deployment.');
+      setError('Communications services are temporarily unavailable.');
       setLoading(false);
       return;
     }
@@ -69,7 +69,7 @@ export const CommunicationsWorkspace: React.FC = () => {
         .order('created_at', { ascending: false }).limit(100),
     ]);
     const firstError = recipientResult.error || messageResult.error || memoResult.error;
-    if (firstError) setError(firstError.message);
+    if (firstError) setError('We could not load communications. Please try again.');
     setRecipients((recipientResult.data ?? []) as Recipient[]);
     setMessages((messageResult.data ?? []) as MessageRow[]);
     setMemos((memoResult.data ?? []) as MemoRow[]);
@@ -96,7 +96,7 @@ export const CommunicationsWorkspace: React.FC = () => {
       p_request_id: crypto.randomUUID(),
     });
     if (sendError) {
-      setError(sendError.message);
+      setError('The message could not be sent. Check the recipient and try again.');
     } else {
       setNotice('Message sent securely.');
       setRecipientId('');
@@ -112,7 +112,7 @@ export const CommunicationsWorkspace: React.FC = () => {
     setBusy(true);
     setError('');
     const { error: updateError } = await supabase.rpc('mark_plu_message_read', { p_message_id: messageId });
-    if (updateError) setError(updateError.message);
+    if (updateError) setError('The message status could not be updated. Please try again.');
     else await load();
     setBusy(false);
   };
@@ -131,7 +131,7 @@ export const CommunicationsWorkspace: React.FC = () => {
       p_request_id: crypto.randomUUID(),
     });
     if (sendError) {
-      setError(sendError.message);
+      setError('The message could not be sent. Check the recipient and try again.');
     } else {
       setNotice('Official memo issued and recipients notified.');
       setMemoTitle('');
@@ -148,7 +148,7 @@ export const CommunicationsWorkspace: React.FC = () => {
     setBusy(true);
     setError('');
     const { error: ackError } = await supabase.rpc('acknowledge_plu_memo', { p_memo_id: memoId });
-    if (ackError) setError(ackError.message);
+    if (ackError) setError('The acknowledgement could not be recorded. Please try again.');
     else {
       setNotice('Memo acknowledgement recorded.');
       await load();
