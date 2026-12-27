@@ -1,6 +1,21 @@
 -- Synthetic user administration and active-session tests.
 \set ON_ERROR_STOP on
 
+-- Seed owner-scoped operational data for the inactive-account visibility test.
+insert into public.messages(id,sender_user_id,recipient_user_id,subject,body) values
+('a0000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000004','Synthetic message','Inactive account visibility test');
+insert into public.internal_memos(id,title,body,priority,created_by) values
+('a0000000-0000-4000-8000-000000000002','Synthetic memo','Inactive account visibility test','normal','10000000-0000-4000-8000-000000000004');
+insert into public.memo_recipients(memo_id,recipient_user_id) values
+('a0000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000005');
+insert into public.notifications(id,recipient_user_id,title,body,category) values
+('a0000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000005','Synthetic notice','Inactive account visibility test','system');
+insert into public.sync_receipts(user_id,idempotency_key,entity_type) values
+('10000000-0000-4000-8000-000000000005','inactive-sync-test','synthetic');
+insert into storage.objects(bucket_id,name,owner_id) values
+('plu-member-media','10000000-0000-4000-8000-000000000005/profile.png','10000000-0000-4000-8000-000000000005');
+
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
 select public.admin_set_user_role(
@@ -46,6 +61,22 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005'
 do $inactive$
 begin
   if private.is_active_user() then raise exception 'Deactivated account still appears active'; end if;
+  if (select count(*) from public.messages where sender_user_id=auth.uid() or recipient_user_id=auth.uid()) <> 0 then
+    raise exception 'Deactivated user can still read their messages';
+  end if;
+  if (select count(*) from public.internal_memos) <> 0
+     or (select count(*) from public.memo_recipients) <> 0 then
+    raise exception 'Deactivated user can still read memo content or recipients';
+  end if;
+  if (select count(*) from public.notifications) <> 0 then
+    raise exception 'Deactivated user can still read notifications';
+  end if;
+  if (select count(*) from public.sync_receipts) <> 0 then
+    raise exception 'Deactivated user can still read synchronization receipts';
+  end if;
+  if (select count(*) from storage.objects where bucket_id='plu-member-media') <> 0 then
+    raise exception 'Deactivated user can still read private member media';
+  end if;
   if private.can_access_org_unit('20000000-0000-4000-8000-000000000003') then
     raise exception 'Deactivated account retains organizational scope access';
   end if;
