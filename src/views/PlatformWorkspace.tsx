@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { BarChart3, Building2, CalendarDays, ClipboardList, Landmark, MessageSquare, ShieldCheck } from 'lucide-react';
+import { BarChart3, Building2, CalendarDays, ClipboardList, Landmark, MapPin, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 const MembershipWorkspace = lazy(() => import('./MembershipWorkspace').then((m) => ({ default: m.MembershipWorkspace })));
 const OrganizationWorkspace = lazy(() => import('./OrganizationWorkspace').then((m) => ({ default: m.OrganizationWorkspace })));
@@ -10,9 +10,10 @@ const RecruitmentWorkspace = lazy(() => import('./RecruitmentWorkspace').then((m
 const ProgrammesWorkspace = lazy(() => import('./ProgrammesWorkspace').then((m) => ({ default: m.ProgrammesWorkspace })));
 const AdministrationWorkspace = lazy(() => import('./AdministrationWorkspace').then((m) => ({ default: m.AdministrationWorkspace })));
 const ReportsWorkspace = lazy(() => import('./ReportsWorkspace').then((m) => ({ default: m.ReportsWorkspace })));
+const LocationWorkspace = lazy(() => import('./LocationWorkspace').then((m) => ({ default: m.LocationWorkspace })));
 import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
-type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes' | 'administration' | 'reports';
+type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes' | 'administration' | 'reports' | 'locations';
 
 export const PlatformWorkspace: React.FC = () => {
   const { user, hasPermission } = useAuth();
@@ -24,6 +25,7 @@ export const PlatformWorkspace: React.FC = () => {
   const programmesEnabled = import.meta.env.VITE_ENABLE_PROGRAMMES === 'true';
   const administrationEnabled = import.meta.env.VITE_ENABLE_ADMINISTRATION === 'true' && ['Admin','Super Admin','District Officer'].includes(user?.role ?? '');
   const reportsEnabled = import.meta.env.VITE_ENABLE_REPORTS === 'true' && hasPermission('view_reports');
+  const locationsEnabled = import.meta.env.VITE_ENABLE_LOCATION_SHARING === 'true';
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -46,13 +48,14 @@ export const PlatformWorkspace: React.FC = () => {
             {recruitmentEnabled && <button type="button" onClick={() => setActive('recruitment')} className={active === 'recruitment' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Recruitment</button>}
             {programmesEnabled && <button type="button" onClick={() => setActive('programmes')} className={active === 'programmes' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><CalendarDays className="mr-1 inline" size={15}/> Programmes</button>}
             {administrationEnabled && <button type="button" onClick={() => setActive('administration')} className={active === 'administration' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ShieldCheck className="mr-1 inline" size={15}/> Administration</button>}
+            {locationsEnabled && <button type="button" onClick={() => setActive('locations')} className={active === 'locations' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><MapPin className="mr-1 inline" size={15}/> Locations</button>}
             {reportsEnabled && <button type="button" onClick={() => setActive('reports')} className={active === 'reports' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><BarChart3 className="mr-1 inline" size={15}/> Reports</button>}
           </div>
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
       <Suspense fallback={<main className="flex min-h-[60vh] items-center justify-center bg-slate-50 text-sm text-slate-600">Loading workspace…</main>}>
-        {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : active === 'administration' && administrationEnabled ? <AdministrationWorkspace /> : active === 'reports' && reportsEnabled ? <ReportsWorkspace /> : <MembershipWorkspace />}
+        {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : active === 'administration' && administrationEnabled ? <AdministrationWorkspace /> : active === 'reports' && reportsEnabled ? <ReportsWorkspace /> : active === 'locations' && locationsEnabled ? <LocationWorkspace /> : <MembershipWorkspace />}
       </Suspense>
     </div>
   );
