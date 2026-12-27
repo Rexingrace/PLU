@@ -3,13 +3,13 @@ import { Building2, ClipboardList, FileCheck2, Landmark, MessageSquare, PieChart
 import { useAuth } from '../context/AuthContext';
 import { MembershipWorkspace } from './MembershipWorkspace';
 import { OrganizationWorkspace } from './OrganizationWorkspace';
+import { CommunicationsWorkspace } from './CommunicationsWorkspace';
 
-type ModuleKey = 'membership' | 'organization';
+type ModuleKey = 'membership' | 'organization' | 'communications';
 
 const upcoming = [
   { title: 'Finance', description: 'Accounts, receipts, approvals and audited ledger.', icon: Landmark },
   { title: 'Verification & documents', description: 'Private document intake, review and credential checks.', icon: FileCheck2 },
-  { title: 'Communications', description: 'Messages, internal memos and delivery tracking.', icon: MessageSquare },
   { title: 'Reports & oversight', description: 'Scoped dashboards, exports and audit trails.', icon: PieChart },
   { title: 'Administration', description: 'User roles, delegated scopes and system controls.', icon: ShieldCheck },
 ];
@@ -38,7 +38,7 @@ export const PlatformWorkspace: React.FC = () => {
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
-      {active === 'membership' ? <MembershipWorkspace /> : <OrganizationWorkspace />}
+      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : <CommunicationsWorkspace />}
       <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
         PLU PPRMS · Modules are enabled only after server-side validation and security acceptance.
       </footer>
