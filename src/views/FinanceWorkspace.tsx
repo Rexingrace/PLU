@@ -96,6 +96,19 @@ export const FinanceWorkspace: React.FC = () => {
     setBusy(false);
   };
 
+  const reverseTransaction = async (transaction: Transaction) => {
+    if (!supabase || !canSubmit) return;
+    const reason = reversalReasons[transaction.id] || '';
+    if (reason.trim().length < 3) { setError('Enter a reason before requesting a reversal.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    const { error: reversalError } = await supabase.rpc('reverse_finance_transaction', {
+      p_transaction_id: transaction.id, p_reason: reason.trim(), p_request_id: crypto.randomUUID(),
+    });
+    if (reversalError) setError('The reversal request could not be submitted. This transaction may already have a reversal.');
+    else { setNotice('Reversal submitted for independent approval.'); await load(); }
+    setBusy(false);
+  };
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
