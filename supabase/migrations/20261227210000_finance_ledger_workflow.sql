@@ -59,7 +59,7 @@ drop policy if exists "finance accounts visible to finance roles" on public.fina
 create policy "finance accounts visible to finance roles"
 on public.finance_accounts for select to authenticated
 using (
-  private.has_role(array['administrator','secretary','finance','leadership'])
+  exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.is_active is true and p.role in ('administrator','secretary','finance','leadership'))
 );
 create policy "finance accounts created by finance administrators"
 on public.finance_accounts for insert to authenticated
@@ -70,7 +70,7 @@ with check (
 create policy "finance accounts updated by administrators"
 on public.finance_accounts for update to authenticated
 using (exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.is_active is true and p.role='administrator'))
-with check (private.has_role(array['administrator']));
+with check (exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.is_active is true and p.role='administrator'));
 
 create or replace function private.guard_finance_account_update()
 returns trigger
