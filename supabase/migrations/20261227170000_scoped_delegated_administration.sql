@@ -100,8 +100,21 @@ begin
     raise exception 'User profile not found' using errcode='P0002';
   end if;
 
+  if v_target.is_active is not true then
+    raise exception 'Inactive accounts cannot receive delegated appointments' using errcode='42501';
+  end if;
+
   if v_target.role in ('super_administrator','administrator','secretary','district','finance','leadership') then
     raise exception 'This account has protected or elevated authority and cannot be changed by a district officer' using errcode='42501';
+  end if;
+
+  if not private.can_view_delegated_profile(p_user_id)
+     and not exists (
+       select 1 from public.org_units current_scope
+       where current_scope.id::text=v_target.scope_id
+         and private.can_manage_org_unit(current_scope.id)
+     ) then
+    raise exception 'The selected account is outside your delegated district scope' using errcode='42501';
   end if;
 
   update public.user_profiles
