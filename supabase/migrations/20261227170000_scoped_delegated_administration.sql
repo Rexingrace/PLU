@@ -1,17 +1,18 @@
 -- Scoped delegated administration: district officers may appoint mobilizers
 -- only inside their own district subtree. National privileges remain centralized.
+drop policy if exists "district officers read profiles in managed units" on public.user_profiles;
 create policy "district officers read profiles in managed units"
 on public.user_profiles
 for select
 to authenticated
 using (
   private.is_active_user()
+  and user_profiles.role in ('member','mobilizer')
   and exists (
     select 1
     from public.org_units scoped_unit
     where user_profiles.scope_id = scoped_unit.id::text
       and private.can_manage_org_unit(scoped_unit.id)
-      and (select private.jwt_role()) = 'district'
   )
 );
 
