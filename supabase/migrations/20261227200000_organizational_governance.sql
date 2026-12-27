@@ -1,6 +1,24 @@
 -- Organizational governance: vacancies, role applications, appointments and committees.
 -- Additive migration; no existing organizational or membership records are removed.
 
+-- Shared account-active predicate is defined before later scoped modules use it.
+alter table public.user_profiles
+  add column if not exists is_active boolean not null default true;
+
+create or replace function private.is_active_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists(select 1 from public.user_profiles p
+    where p.id=(select auth.uid()) and p.is_active is true)
+$function$;
+revoke all on function private.is_active_user() from public,anon;
+grant execute on function private.is_active_user() to authenticated,service_role;
+
+
 create table if not exists public.organizational_role_applications (
   id uuid primary key default gen_random_uuid(),
   vacancy_id uuid not null references public.organizational_vacancies(id) on delete restrict,
