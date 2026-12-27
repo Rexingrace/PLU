@@ -7,6 +7,7 @@ insert into public.programme_events(
 ) values
  ('71000000-0000-4000-8000-000000000001','Public test event','Synthetic public feed test','Community Meeting','planned',now()+interval '1 day',now()+interval '1 day 2 hours','Test venue','Central','Test district',now(),now(),'published',false,50),
  ('71000000-0000-4000-8000-000000000002','Private test event','Synthetic draft feed test','Community Meeting','planned',now()+interval '1 day',now()+interval '1 day 2 hours','Private venue','Central','Test district',now(),now(),'draft',false,50);
+update public.programme_events set publication_status='draft' where id='71000000-0000-4000-8000-000000000002';
 set local role anon;
 select set_config('request.jwt.claim.role','anon',true);
 do $test$
