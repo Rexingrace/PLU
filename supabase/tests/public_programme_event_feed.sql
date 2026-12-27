@@ -18,6 +18,10 @@ begin
    current_user,v_count,v_base_count,v_title,
    (select rolbypassrls from pg_roles where rolname='anon'),
    (select string_agg(policyname||':'||roles::text||':'||coalesce(qual,''),' | ') from pg_policies where schemaname='public' and tablename='programme_events');
+ raise notice 'base publication states %, view publication states %, view definition %',
+   (select string_agg(publication_status,',' order by title) from public.programme_events),
+   (select string_agg(publication_status,',' order by title) from public.public_programme_events),
+   pg_get_viewdef('public.public_programme_events'::regclass,true);
  if v_count<>1 or v_title<>'Public test event' or v_base_count<>1 then
    raise exception 'Anonymous public event access did not restrict rows to published events';
  end if;
