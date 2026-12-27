@@ -65,3 +65,24 @@ test("rejects cross-origin browser requests", async () => {
   );
   assert.equal(response.status, 403);
 });
+
+test("replaces the frontend placeholder bearer token for anonymous requests", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (request) => {
+    captured = request;
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const request = new Request(
+      "https://plu.pprms.workers.dev/api/supabase/rest/v1/org_units",
+      { headers: { apikey: "plu-cloudflare-proxy", authorization: "Bearer plu-cloudflare-proxy" } },
+    );
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 204);
+    assert.equal(captured.headers.get("authorization"), "Bearer test-publishable-key");
+    assert.equal(captured.headers.get("apikey"), "test-publishable-key");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
