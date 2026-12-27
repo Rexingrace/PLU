@@ -134,9 +134,54 @@ end
 $finance_post$;
 
 reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',false);
+select * from public.reverse_finance_transaction(
+  (select id from public.finance_transactions where request_id='91000000-0000-4000-8000-000000000001'),
+  'Synthetic correction test','91000000-0000-4000-8000-000000000004'
+);
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
+select public.review_finance_transaction(
+  (select id from public.finance_transactions where request_id='91000000-0000-4000-8000-000000000004'),
+  true,null
+);
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
+select * from public.post_finance_transaction(
+  (select id from public.finance_transactions where request_id='91000000-0000-4000-8000-000000000004')
+);
+
+do $reversal$
+declare
+  v_original uuid;
+  v_reversal uuid;
+  v_balance numeric;
+begin
+  select id into v_original from public.finance_transactions where request_id='91000000-0000-4000-8000-000000000001';
+  select id into v_reversal from public.finance_transactions where request_id='91000000-0000-4000-8000-000000000004';
+  if not exists(select 1 from public.finance_transactions where id=v_reversal and reversal_of=v_original and status='posted') then
+    raise exception 'Approved reversal was not posted against its original transaction';
+  end if;
+  select current_balance into v_balance from public.finance_account_balances
+  where id='90000000-0000-4000-8000-000000000001';
+  if v_balance <> 0 then raise exception 'Reversal did not restore the original cash balance'; end if;
+  begin
+    perform public.reverse_finance_transaction(v_original,'Second reversal attempt','91000000-0000-4000-8000-000000000005');
+    raise exception 'A second reversal was allowed';
+  exception when unique_violation then null;
+  end;
+end
+$reversal$;
+
+reset role;
 do $finance_audit$
 begin
-  if (select count(*) from public.audit_events where entity_type='finance_transaction') < 4 then
+  if (select count(*) from public.audit_events where entity_type='finance_transaction') < 6 then
     raise exception 'Financial submission, review and posting were not fully audited';
   end if;
 end
