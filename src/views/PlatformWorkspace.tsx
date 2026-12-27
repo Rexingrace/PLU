@@ -5,14 +5,16 @@ import { MembershipWorkspace } from './MembershipWorkspace';
 import { OrganizationWorkspace } from './OrganizationWorkspace';
 import { CommunicationsWorkspace } from './CommunicationsWorkspace';
 import { FinanceWorkspace } from './FinanceWorkspace';
+import { DocumentsWorkspace } from './DocumentsWorkspace';
 
-type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance';
+type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents';
 
 export const PlatformWorkspace: React.FC = () => {
   const { user } = useAuth();
   const [active, setActive] = useState<ModuleKey>('membership');
   const communicationsEnabled = import.meta.env.VITE_ENABLE_COMMUNICATIONS === 'true';
   const financeEnabled = import.meta.env.VITE_ENABLE_FINANCE === 'true';
+  const documentsEnabled = import.meta.env.VITE_ENABLE_DOCUMENTS === 'true';
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -31,11 +33,12 @@ export const PlatformWorkspace: React.FC = () => {
             </button>
             {communicationsEnabled ? <button type="button" onClick={() => setActive('communications')} className={active === 'communications' ? 'border-b-2 border-indigo-700 px-3 py-3 text-sm font-semibold text-indigo-800' : 'px-3 py-3 text-sm text-slate-600'}><MessageSquare className="mr-1 inline" size={15} /> Communications</button> : null}
             {financeEnabled && <button type="button" onClick={() => setActive('finance')} className={active === 'finance' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><Landmark className="mr-1 inline" size={15}/> Finance</button>}
+            {documentsEnabled && <button type="button" onClick={() => setActive('documents')} className={active === 'documents' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Documents</button>}
           </div>
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
-      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : <MembershipWorkspace />}
+      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : <MembershipWorkspace />}
     </div>
   );
 };
