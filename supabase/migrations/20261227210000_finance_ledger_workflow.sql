@@ -51,11 +51,7 @@ drop policy if exists "finance ledger visible to finance roles" on public.financ
 create policy "finance ledger visible to finance roles"
 on public.finance_ledger_entries for select to authenticated
 using (
-  exists (
-    select 1 from public.user_profiles p
-    where p.id=(select auth.uid())
-      and p.role in ('administrator','secretary','finance','leadership')
-  )
+  private.has_role(array['administrator','secretary','finance','leadership'])
 );
 
 -- Finance account administration is distinct from transaction approval/posting.
@@ -73,19 +69,12 @@ create policy "finance accounts created by finance administrators"
 on public.finance_accounts for insert to authenticated
 with check (
   created_by=(select auth.uid())
-  and exists (
-    select 1 from public.user_profiles p
-    where p.id=(select auth.uid()) and p.role in ('administrator','finance')
-  )
+  and private.has_role(array['administrator','finance'])
 );
 create policy "finance accounts updated by administrators"
 on public.finance_accounts for update to authenticated
-using (
-  exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
-)
-with check (
-  exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
-);
+using (private.has_role(array['administrator']))
+with check (private.has_role(array['administrator']));
 
 create or replace function private.guard_finance_account_update()
 returns trigger
