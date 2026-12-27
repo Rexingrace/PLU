@@ -118,7 +118,14 @@ as $function$
         or exists (
           select 1 from ancestors a
           where profile.scope_type=a.unit_type
-            and profile.scope_id in (a.id::text,coalesce(a.code,''),a.name)
+            and (
+              profile.scope_id=a.id::text
+              or (a.code is not null and profile.scope_id=a.code)
+              or (profile.scope_id=a.name and (
+                select count(*) from public.org_units same_name
+                where same_name.unit_type=a.unit_type and same_name.name=a.name
+              )=1)
+            )
         )
       )
   )
