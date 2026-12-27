@@ -2,6 +2,24 @@
 \set ON_ERROR_STOP on
 
 -- Seed owner-scoped operational data for the inactive-account visibility test.
+-- Seed a member and application owned by the account that will be suspended.
+insert into public.people(id,full_name,region,district,created_by,nin_hash,nin_last4) values
+('a0000000-0000-4000-8000-000000000004','Inactive Applicant','Kampala','Kampala','10000000-0000-4000-8000-000000000005','synthetic-inactive-nin-hash','5678');
+insert into public.membership_applications(
+  id,application_number,person_id,applicant_user_id,status,submitted_at,region,district
+) values (
+  'a0000000-0000-4000-8000-000000000005','PLU-APP-TEST-INACTIVE',
+  'a0000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000005',
+  'submitted',now(),'Kampala','Kampala'
+);
+insert into public.members(
+  id,membership_number,person_id,application_id,owner_user_id,status,region,district
+) values (
+  'a0000000-0000-4000-8000-000000000006','PLU-MEM-TEST-INACTIVE',
+  'a0000000-0000-4000-8000-000000000004','a0000000-0000-4000-8000-000000000005',
+  '10000000-0000-4000-8000-000000000005','active','Kampala','Kampala'
+);
+
 insert into public.messages(id,sender_user_id,recipient_user_id,subject,body) values
 ('a0000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005','10000000-0000-4000-8000-000000000004','Synthetic message','Inactive account visibility test');
 insert into public.internal_memos(id,title,body,priority,created_by) values
@@ -61,6 +79,39 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005'
 do $inactive$
 begin
   if private.is_active_user() then raise exception 'Deactivated account still appears active'; end if;
+  if (select count(*) from public.membership_applications) <> 0
+     or (select count(*) from public.people) <> 0
+     or (select count(*) from public.members) <> 0 then
+    raise exception 'Deactivated user can still read their membership identity records';
+  end if;
+  begin
+    perform * from public.submit_membership_application(
+      'Inactive Synthetic Applicant','CM123456789012','+256700000099',
+      'inactive@test.invalid','1990-01-01','Male','Test address',
+      'Kampala','Kampala','web','inactive-request-key-0001'
+    );
+    raise exception 'Inactive user submitted a membership application';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.list_plu_message_recipients();
+    raise exception 'Inactive user listed platform message recipients';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.acknowledge_plu_memo('a0000000-0000-4000-8000-000000000002');
+    raise exception 'Inactive user acknowledged an official memo';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.submit_recruitment_lead(
+      'Inactive Prospect','+256700000099',null,
+      '20000000-0000-4000-8000-000000000003',null,true,'field_visit',
+      'a9000000-0000-4000-8000-000000000001'
+    );
+    raise exception 'Inactive user submitted a recruitment lead';
+  exception when insufficient_privilege then null;
+  end;
   if (select count(*) from public.messages where sender_user_id=auth.uid() or recipient_user_id=auth.uid()) <> 0 then
     raise exception 'Deactivated user can still read their messages';
   end if;
@@ -86,21 +137,23 @@ begin
     raise exception 'Deactivated user inserted a financial account';
   exception when insufficient_privilege then null;
   end;
-  begin
-    perform public.submit_recruitment_lead(
-      'Inactive Prospect','+256700000099',null,
-      '20000000-0000-4000-8000-000000000003',null,true,'field_visit',
-      'a9000000-0000-4000-8000-000000000001'
-    );
-    raise exception 'Deactivated user submitted a recruitment lead';
-  exception when invalid_parameter_value or insufficient_privilege then null;
-  end;
 end
 $inactive$;
 
 reset role;
 do $audit$
 begin
+  if exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    join pg_language l on l.oid=p.prolang
+    where n.nspname='public' and l.lanname='plpgsql'
+      and p.prosecdef is true
+      and has_function_privilege('authenticated',p.oid,'EXECUTE')
+      and position('private.is_active_user()' in pg_get_functiondef(p.oid))=0
+  ) then
+    raise exception 'An authenticated SECURITY DEFINER function lacks an active-session guard';
+  end if;
   if (select count(*) from public.audit_events where action like 'administration.user_%') < 3 then
     raise exception 'User role and activation changes were not audited';
   end if;
