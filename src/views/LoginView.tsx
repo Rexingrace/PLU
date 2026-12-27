@@ -86,7 +86,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
       redirectTo: authRedirectUrl,
     });
     if (error) setErrorMessage('We could not process that request. Please try again later.');
-    else setResetMessage('If this email belongs to a PLU account, a password-reset link has been sent. Check your inbox and spam folder.');
+    else setResetMessage('If the account is eligible, recovery instructions will be sent to its registered contact.');
     setIsLoading(false);
   };
 
@@ -219,7 +219,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
               </div>
             </div>
           ) : (
-            <p className="text-slate-300 text-xs">Enter your official PLU email above. We will send a secure password-reset link if the account exists.</p>
+            <p className="text-slate-300 text-xs">Enter your account identifier to request access recovery.</p>
           )}
 
           {!recoveryMode && !resetMode && (
@@ -285,14 +285,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
           </div>
         )}
 
-        {/* Footer Security Stamp */}
-        <div className="text-center pt-1 text-[10px] text-slate-500 flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-          <span>
-            {import.meta.env.DEV
-              ? 'Local development authentication'
-              : SUPABASE_AUTH_CONFIGURED ? 'Secure sign-in powered by Supabase Auth' : 'Production authentication service unavailable'}
-          </span>
+        <div className="pt-1 text-center text-[10px] text-slate-500">
+          PLU PPRMS · Protected account access
         </div>
       </div>
     </div>
