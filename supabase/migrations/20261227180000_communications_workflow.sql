@@ -18,6 +18,54 @@ revoke insert, update, delete on public.internal_memos from authenticated;
 revoke insert, update, delete on public.memo_recipients from authenticated;
 revoke insert on public.notifications from authenticated;
 
+-- Avoid mutually recursive RLS subqueries between memos and memo_recipients.
+create or replace function private.is_memo_recipient(p_memo_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from public.memo_recipients mr
+    where mr.memo_id = p_memo_id and mr.recipient_user_id = p_user_id
+  )
+$function$;
+
+create or replace function private.is_memo_author(p_memo_id uuid, p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from public.internal_memos m
+    where m.id = p_memo_id and m.created_by = p_user_id
+  )
+$function$;
+
+revoke all on function private.is_memo_recipient(uuid,uuid) from public, anon;
+revoke all on function private.is_memo_author(uuid,uuid) from public, anon;
+grant execute on function private.is_memo_recipient(uuid,uuid) to authenticated, service_role;
+grant execute on function private.is_memo_author(uuid,uuid) to authenticated, service_role;
+
+drop policy if exists "memos visible to author or recipient" on public.internal_memos;
+create policy "memos visible to author or recipient"
+on public.internal_memos for select to authenticated
+using (
+  created_by = (select auth.uid())
+  or private.is_memo_recipient(id,(select auth.uid()))
+);
+
+drop policy if exists "memo recipients visible to recipient or author" on public.memo_recipients;
+create policy "memo recipients visible to recipient or author"
+on public.memo_recipients for select to authenticated
+using (
+  recipient_user_id = (select auth.uid())
+  or private.is_memo_author(memo_id,(select auth.uid()))
+);
+
 create or replace function public.list_plu_message_recipients()
 returns table(user_id uuid, display_name text, role text, scope_type text, scope_id text)
 language plpgsql
