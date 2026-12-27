@@ -148,7 +148,7 @@ on public.recruitment_activities for insert to authenticated
 with check (
   unit_id is not null and recruiter_user_id=(select auth.uid())
   and created_by=(select auth.uid()) and private.can_recruit_in_org_unit(unit_id)
-  and (strategy_id is null or exists(select 1 from public.recruitment_strategies s where s.id=strategy_id and (s.unit_id=unit_id or s.unit_id is null)))
+  and (strategy_id is null or exists(select 1 from public.recruitment_strategies s where s.id=strategy_id and (s.unit_id=public.recruitment_activities.unit_id or s.unit_id is null)))
 );
 create policy "activities updated by assigned field staff"
 on public.recruitment_activities for update to authenticated
