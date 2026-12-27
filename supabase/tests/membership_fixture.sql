@@ -6,6 +6,14 @@ create schema if not exists vault;
 create table vault.decrypted_secrets(name text primary key, decrypted_secret text not null);
 insert into vault.decrypted_secrets(name,decrypted_secret) values ('plu_nin_hmac_key','test-only-hmac-secret-not-for-production');
 create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key);
+insert into auth.users(id) values
+('10000000-0000-4000-8000-000000000001'),
+('10000000-0000-4000-8000-000000000002'),
+('10000000-0000-4000-8000-000000000003'),
+('10000000-0000-4000-8000-000000000004'),
+('10000000-0000-4000-8000-000000000005')
+on conflict do nothing;
 create schema if not exists private;
 create role anon nologin;
 create role authenticated nologin;
@@ -87,6 +95,18 @@ create table public.members (
   updated_at timestamptz not null default now()
 );
 
+create table public.documents (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid,
+  member_id uuid references public.members(id),
+  storage_path text not null unique,
+  original_filename text not null default 'test.pdf',
+  mime_type text not null default 'application/pdf',
+  size_bytes bigint not null default 0,
+  uploaded_by uuid,
+  created_at timestamptz not null default now()
+);
+
 create table public.audit_events (
   id bigint generated always as identity primary key,
   actor_user_id uuid,
@@ -150,6 +170,30 @@ create table public.org_units (
   unique(unit_type,code)
 );
 create index org_units_parent_id_idx on public.org_units(parent_id);
+create table public.organizational_vacancies (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  unit_id uuid references public.org_units(id),
+  region text,
+  district text,
+  status text not null default 'open' check (status in ('draft','open','closed','filled','cancelled')),
+  opens_at timestamptz,
+  closes_at timestamptz,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.organizational_vacancies enable row level security;
+create policy "vacancies managed by administrators" on public.organizational_vacancies
+for all to authenticated using (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary'))
+) with check (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary'))
+);
+create policy "vacancies visible to staff" on public.organizational_vacancies
+for select to authenticated using (true);
+grant select,insert,update,delete on public.organizational_vacancies to authenticated;
+
 alter table public.org_units enable row level security;
 create policy "org units visible to signed in users" on public.org_units
 for select to authenticated using (true);
