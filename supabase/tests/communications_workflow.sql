@@ -7,11 +7,11 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select public.send_plu_message(
  '10000000-0000-4000-8000-000000000002','Test subject','Synthetic message body',
  '30000000-0000-4000-8000-000000000001'
-) as sent_message_id \\gset
+) as sent_message_id \gset
 select public.send_plu_message(
  '10000000-0000-4000-8000-000000000002','Test subject','Synthetic message body',
  '30000000-0000-4000-8000-000000000001'
-) as retry_message_id \\gset
+) as retry_message_id \gset
 reset role;
 
 do $$
@@ -78,7 +78,7 @@ select public.send_plu_memo(
  'Synthetic memo','Test memo body','normal',
  array['10000000-0000-4000-8000-000000000001'::uuid,'10000000-0000-4000-8000-000000000002'::uuid],
  '30000000-0000-4000-8000-000000000003'
-) as sent_memo_id \\gset
+) as sent_memo_id \gset
 reset role;
 
 set role authenticated;
