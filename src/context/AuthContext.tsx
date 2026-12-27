@@ -54,6 +54,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'export_data',
     'manage_settings',
     'view_audit_logs',
+    'manage_finance',
     'manage_users',
     'view_secretary_desk',
     'verify_ledger',
