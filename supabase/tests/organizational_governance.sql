@@ -52,6 +52,9 @@ insert into public.organizational_role_applications(
 
 do $test$
 begin
+  if (select count(*) from public.organizational_vacancies where status='open') <> 1 then
+    raise exception 'Active members should be able to view open vacancies';
+  end if;
   if (select count(*) from public.organizational_role_applications) <> 1 then
     raise exception 'Applicant must see their own role application';
   end if;
@@ -90,6 +93,13 @@ begin
   ) then
     raise exception 'Scoped district reviewer could not approve an application';
   end if;
+  begin
+    update public.organizational_role_applications
+    set member_id='40000000-0000-4000-8000-000000000099'
+    where id='60000000-0000-4000-8000-000000000001';
+    raise exception 'Role application identity was mutable';
+  exception when raise_exception then null;
+  end;
 
   insert into public.organizational_appointments(
     id,member_id,unit_id,title,start_date,end_date,status,appointed_by,appointment_reference
