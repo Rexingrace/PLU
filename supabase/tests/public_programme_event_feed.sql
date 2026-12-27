@@ -17,7 +17,7 @@ begin
  raise notice 'role %, view %, base %, title %, anon bypass %, policies %',
    current_user,v_count,v_base_count,v_title,
    (select rolbypassrls from pg_roles where rolname='anon'),
-   (select string_agg(policyname||':'||roles||':'||coalesce(qual,''),' | ') from pg_policies where schemaname='public' and tablename='programme_events');
+   (select string_agg(policyname||':'||roles::text||':'||coalesce(qual,''),' | ') from pg_policies where schemaname='public' and tablename='programme_events');
  if v_count<>1 or v_title<>'Public test event' or v_base_count<>1 then
    raise exception 'Anonymous public event access did not restrict rows to published events';
  end if;
