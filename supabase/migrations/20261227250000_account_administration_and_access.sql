@@ -115,7 +115,7 @@ declare v_table text;
 begin
   foreach v_table in array array[
     'people','membership_applications','members','messages','internal_memos',
-    'finance_transactions','finance_ledger_entries','documents',
+    'finance_accounts','finance_transactions','finance_ledger_entries','documents','notifications','audit_events',
     'recruitment_strategies','recruitment_activities','recruitment_leads','recruitment_activity_attendance',
     'programme_events','meeting_records','programmes','programme_milestones','programme_kpis',
     'programme_event_registrations','meeting_attendees',
