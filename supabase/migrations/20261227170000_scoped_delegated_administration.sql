@@ -35,11 +35,14 @@ to authenticated
 using (
   private.is_active_user()
   and user_profiles.role in ('member','mobilizer')
-  and exists (
-    select 1
-    from public.org_units scoped_unit
-    where user_profiles.scope_id = scoped_unit.id::text
-      and private.can_manage_org_unit(scoped_unit.id)
+  and (
+    exists (
+      select 1
+      from public.org_units scoped_unit
+      where user_profiles.scope_id = scoped_unit.id::text
+        and private.can_manage_org_unit(scoped_unit.id)
+    )
+    or private.can_view_delegated_profile(user_profiles.id)
   )
 );
 
