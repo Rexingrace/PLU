@@ -82,6 +82,33 @@ as $function$
   )
 $function$;
 
+create or replace function private.member_belongs_to_org_unit(p_member_id uuid,p_unit_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  with recursive ancestors(id,parent_id,unit_type,name) as (
+    select u.id,u.parent_id,u.unit_type,u.name from public.org_units u where u.id=p_unit_id
+    union all
+    select p.id,p.parent_id,p.unit_type,p.name
+    from public.org_units p join ancestors a on p.id=a.parent_id
+  )
+  select exists (
+    select 1 from public.members m join ancestors a on
+      (a.unit_type='district' and m.district=a.name)
+      or (a.unit_type='region' and m.region=a.name)
+      or (a.unit_type='subcounty' and m.subcounty=a.name)
+      or (a.unit_type='parish' and m.parish=a.name)
+      or (a.unit_type='village' and m.village=a.name)
+    where m.id=p_member_id and m.status='active'
+  )
+$function$;
+
+revoke all on function private.member_belongs_to_org_unit(uuid,uuid) from public,anon;
+grant execute on function private.member_belongs_to_org_unit(uuid,uuid) to authenticated,service_role;
+
 revoke all on function private.can_recruit_in_org_unit(uuid) from public,anon;
 revoke all on function private.can_manage_recruitment_unit(uuid) from public,anon;
 grant execute on function private.can_recruit_in_org_unit(uuid) to authenticated,service_role;
@@ -121,6 +148,7 @@ on public.recruitment_activities for insert to authenticated
 with check (
   unit_id is not null and recruiter_user_id=(select auth.uid())
   and created_by=(select auth.uid()) and private.can_recruit_in_org_unit(unit_id)
+  and (strategy_id is null or exists(select 1 from public.recruitment_strategies s where s.id=strategy_id and (s.unit_id=unit_id or s.unit_id is null)))
 );
 create policy "activities updated by assigned field staff"
 on public.recruitment_activities for update to authenticated
@@ -153,7 +181,7 @@ with check (
   and exists(select 1 from public.recruitment_activities a
     where a.id=activity_id and private.can_recruit_in_org_unit(a.unit_id))
   and (
-    (member_id is not null and exists(select 1 from public.members m where m.id=member_id and m.status='active'))
+    (member_id is not null and private.member_belongs_to_org_unit(member_id,(select a.unit_id from public.recruitment_activities a where a.id=activity_id)))
     or (lead_id is not null and exists(select 1 from public.recruitment_leads l where l.id=lead_id and l.unit_id=(select a.unit_id from public.recruitment_activities a where a.id=activity_id)))
   )
 );
