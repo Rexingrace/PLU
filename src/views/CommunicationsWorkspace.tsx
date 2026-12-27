@@ -32,7 +32,9 @@ type MemoRow = {
 
 export const CommunicationsWorkspace: React.FC = () => {
   const { user } = useAuth();
-  const canIssueMemo = user?.role === 'Admin' || user?.role === 'Secretary';
+  const communicationsEnabled = import.meta.env.VITE_ENABLE_COMMUNICATIONS === 'true';
+  const canSend = communicationsEnabled;
+  const canIssueMemo = communicationsEnabled && (user?.role === 'Admin' || user?.role === 'Secretary');
   const [tab, setTab] = useState<'messages' | 'memos'>('messages');
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [messages, setMessages] = useState<MessageRow[]>([]);
@@ -58,7 +60,7 @@ export const CommunicationsWorkspace: React.FC = () => {
     setLoading(true);
     setError('');
     const [recipientResult, messageResult, memoResult] = await Promise.all([
-      supabase.rpc('list_plu_message_recipients'),
+      communicationsEnabled ? supabase.rpc('list_plu_message_recipients') : Promise.resolve({ data: [], error: null }),
       supabase.from('messages')
         .select('id,sender_user_id,recipient_user_id,subject,body,read_at,created_at')
         .order('created_at', { ascending: false }).limit(100),
@@ -83,7 +85,7 @@ export const CommunicationsWorkspace: React.FC = () => {
 
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!supabase || !recipientId || !messageBody.trim()) return;
+    if (!supabase || !canSend || !recipientId || !messageBody.trim()) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -106,7 +108,7 @@ export const CommunicationsWorkspace: React.FC = () => {
   };
 
   const markRead = async (messageId: string) => {
-    if (!supabase) return;
+    if (!supabase || !canSend) return;
     setBusy(true);
     setError('');
     const { error: updateError } = await supabase.rpc('mark_plu_message_read', { p_message_id: messageId });
@@ -117,7 +119,7 @@ export const CommunicationsWorkspace: React.FC = () => {
 
   const sendMemo = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!supabase || memoRecipients.length === 0) return;
+    if (!supabase || !canIssueMemo || memoRecipients.length === 0) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -142,7 +144,7 @@ export const CommunicationsWorkspace: React.FC = () => {
   };
 
   const acknowledgeMemo = async (memoId: string) => {
-    if (!supabase) return;
+    if (!supabase || !canSend) return;
     setBusy(true);
     setError('');
     const { error: ackError } = await supabase.rpc('acknowledge_plu_memo', { p_memo_id: memoId });
@@ -168,6 +170,7 @@ export const CommunicationsWorkspace: React.FC = () => {
           </button>
         </header>
 
+        {!communicationsEnabled && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Communications is in read-only preview until the database migration and end-to-end acceptance checks are complete.</div>}
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
         {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
 
