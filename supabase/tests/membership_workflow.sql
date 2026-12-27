@@ -11,8 +11,7 @@ insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id)
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
 select * from public.submit_membership_application(
- 'Synthetic Test Applicant','CM123456789012',
- 'A123','+256700000001','applicant@test.invalid','1990-01-01','Male',
+ 'Synthetic Test Applicant','CM123456789012','+256700000001','applicant@test.invalid','1990-01-01','Male',
  'Test address','Central','Kampala','CI fixture','idem-key-000000000001'
 );
 reset role;
@@ -26,8 +25,7 @@ begin
  select id into v_app from public.membership_applications limit 1;
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
  perform * from public.submit_membership_application(
-  'Synthetic Test Applicant','CM123456789012',
-  'A123','+256700000001','applicant@test.invalid','1990-01-01','Male',
+  'Synthetic Test Applicant','CM123456789012','+256700000001','applicant@test.invalid','1990-01-01','Male',
   'Test address','Central','Kampala','CI fixture','idem-key-000000000001'
  );
  select count(*) into v_count from public.membership_applications;
@@ -40,8 +38,7 @@ declare v_status text; v_count int;
 begin
  select duplicate_status into v_status
  from public.submit_membership_application(
-  'Different Name','CM123456789012',
-  'A123','+256700000002',null,null,'Male',null,'Central','Kampala','CI fixture','idem-key-000000000002'
+  'Different Name','CM123456789012','+256700000002',null,null,'Male',null,'Central','Kampala','CI fixture','idem-key-000000000002'
  );
  if v_status <> 'Exact Match' then raise exception 'Expected exact NIN duplicate rejection, got %',v_status; end if;
  select count(*) into v_count from public.people;
@@ -54,8 +51,7 @@ declare v_status text;
 begin
  select duplicate_status into v_status
  from public.submit_membership_application(
-  'Second Synthetic Applicant','CF123456789012',
-  'B234','+256700000001',null,null,'Female',null,'Central','Kampala','CI fixture','idem-key-000000000003'
+  'Second Synthetic Applicant','CF123456789012','+256700000001',null,null,'Female',null,'Central','Kampala','CI fixture','idem-key-000000000003'
  );
  if v_status <> 'Possible Match' then raise exception 'Phone collision was not routed to manual review'; end if;
  if not exists(select 1 from public.membership_applications where idempotency_key='idem-key-000000000003' and status='under_review') then
