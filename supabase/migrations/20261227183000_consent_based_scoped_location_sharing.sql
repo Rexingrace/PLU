@@ -53,7 +53,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  with actor as (
+  with recursive actor as (
     select p.id,p.role,p.scope_type,p.scope_id
     from public.user_profiles p
     where p.id=(select auth.uid()) and p.is_active is true
