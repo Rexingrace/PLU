@@ -28,7 +28,7 @@ import { AuditLedgerView } from './views/AuditLedgerView';
 import { SettingsView } from './views/SettingsView';
 import { PublicWebsiteView } from './views/PublicWebsiteView';
 import { PlatformWorkspace } from './views/PlatformWorkspace';
-import { isCloudflarePreview } from './lib/supabase';
+import { isCloudflarePreview, isSupabaseAuthConfigured } from './lib/supabase';
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading, logout, user } = useAuth();
@@ -48,8 +48,7 @@ const MainLayout: React.FC = () => {
 
   const isBackendAuthEnabled =
     import.meta.env.VITE_AUTH_MODE === 'api' ||
-    !import.meta.env.VITE_SUPABASE_URL ||
-    !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    !isSupabaseAuthConfigured;
 
   if (isCloudflarePreview) {
     return (
