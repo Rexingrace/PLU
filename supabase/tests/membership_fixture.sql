@@ -224,6 +224,47 @@ create table public.org_units (
   unique(unit_type,code)
 );
 create index org_units_parent_id_idx on public.org_units(parent_id);
+create table public.programme_events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  event_type text,
+  status text not null default 'planned',
+  starts_at timestamptz,
+  ends_at timestamptz,
+  venue text,
+  region text,
+  district text,
+  budget numeric,
+  currency char(3) default 'UGX',
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.programme_events enable row level security;
+create policy "events managed by authorized staff" on public.programme_events for all to authenticated using(true) with check(true);
+create policy "events visible to staff" on public.programme_events for select to authenticated using(true);
+grant all on public.programme_events to authenticated;
+grant select on public.programme_events to anon;
+
+create table public.meeting_records (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  meeting_type text,
+  starts_at timestamptz,
+  venue text,
+  minutes text,
+  decisions jsonb not null default '[]'::jsonb,
+  region text,
+  district text,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.meeting_records enable row level security;
+create policy "meetings managed by secretariat" on public.meeting_records for all to authenticated using(true) with check(true);
+create policy "meetings visible to staff" on public.meeting_records for select to authenticated using(true);
+grant all on public.meeting_records to authenticated;
+
 create table public.recruitment_strategies (
   id uuid primary key default gen_random_uuid(),
   title text not null,
