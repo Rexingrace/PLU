@@ -6,6 +6,7 @@ create schema if not exists vault;
 create table vault.decrypted_secrets(name text primary key, decrypted_secret text not null);
 insert into vault.decrypted_secrets(name,decrypted_secret) values ('plu_nin_hmac_key','test-only-hmac-secret-not-for-production');
 create schema if not exists auth;
+create schema if not exists private;
 create role anon nologin;
 create role authenticated nologin;
 
@@ -135,3 +136,27 @@ grant execute on function auth.jwt() to authenticated, anon;
 grant select on public.user_profiles, public.membership_applications, public.people, public.members to authenticated;
 grant insert, update on public.people, public.membership_applications, public.members to authenticated;
 grant select, insert on public.audit_events to authenticated;
+
+create table public.org_units (
+  id uuid primary key default gen_random_uuid(),
+  unit_type text not null check (unit_type in ('national','region','district','subcounty','parish','village','diaspora_chapter')),
+  name text not null,
+  code text,
+  parent_id uuid references public.org_units(id) on delete restrict,
+  country_code char(2) default 'UG',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique(unit_type,code)
+);
+create index org_units_parent_id_idx on public.org_units(parent_id);
+alter table public.org_units enable row level security;
+create policy "org units visible to signed in users" on public.org_units
+for select to authenticated using (true);
+create policy "org units managed by administrators" on public.org_units
+for all to authenticated using (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
+) with check (
+  exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role='administrator')
+);
+grant select on public.org_units to authenticated;
+grant insert,update,delete on public.org_units to authenticated;
