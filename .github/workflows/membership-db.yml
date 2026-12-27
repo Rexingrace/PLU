@@ -6,6 +6,8 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
+      - 'worker/**'
+      - 'wrangler.jsonc'
       - '.github/workflows/membership-db.yml'
   push:
     branches: [feat/membership-approval-workflow, feat/full-pprms-platform]
