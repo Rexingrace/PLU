@@ -47,4 +47,20 @@ begin
 end
 $$;
 
+
+-- Verify the same hierarchy constraints execute for an authenticated administrator.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
+do $
+begin
+  begin
+    insert into public.org_units(unit_type,name,parent_id)
+    values ('district','Unauthorized parent type','20000000-0000-4000-8000-000000000001');
+    raise exception 'Authenticated invalid hierarchy write was accepted';
+  exception when check_violation then null;
+  end;
+end
+$;
+reset role;
+
 select 'organization hierarchy tests passed' as result;
