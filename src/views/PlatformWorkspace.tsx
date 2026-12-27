@@ -22,7 +22,7 @@ export const PlatformWorkspace: React.FC = () => {
   const documentsEnabled = import.meta.env.VITE_ENABLE_DOCUMENTS === 'true';
   const recruitmentEnabled = import.meta.env.VITE_ENABLE_RECRUITMENT === 'true';
   const programmesEnabled = import.meta.env.VITE_ENABLE_PROGRAMMES === 'true';
-  const administrationEnabled = import.meta.env.VITE_ENABLE_ADMINISTRATION === 'true' && ['Admin','Super Admin'].includes(user?.role ?? '');
+  const administrationEnabled = import.meta.env.VITE_ENABLE_ADMINISTRATION === 'true' && ['Admin','Super Admin','District Officer'].includes(user?.role ?? '');
   const reportsEnabled = import.meta.env.VITE_ENABLE_REPORTS === 'true' && hasPermission('view_reports');
 
   return (
