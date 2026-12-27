@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, CalendarDays, ClipboardList, Landmark, MessageSquare } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardList, Landmark, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { MembershipWorkspace } from './MembershipWorkspace';
 import { OrganizationWorkspace } from './OrganizationWorkspace';
@@ -8,9 +8,10 @@ import { FinanceWorkspace } from './FinanceWorkspace';
 import { DocumentsWorkspace } from './DocumentsWorkspace';
 import { RecruitmentWorkspace } from './RecruitmentWorkspace';
 import { ProgrammesWorkspace } from './ProgrammesWorkspace';
+import { AdministrationWorkspace } from './AdministrationWorkspace';
 import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
-type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes';
+type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes' | 'administration';
 
 export const PlatformWorkspace: React.FC = () => {
   const { user } = useAuth();
@@ -20,6 +21,7 @@ export const PlatformWorkspace: React.FC = () => {
   const documentsEnabled = import.meta.env.VITE_ENABLE_DOCUMENTS === 'true';
   const recruitmentEnabled = import.meta.env.VITE_ENABLE_RECRUITMENT === 'true';
   const programmesEnabled = import.meta.env.VITE_ENABLE_PROGRAMMES === 'true';
+  const administrationEnabled = import.meta.env.VITE_ENABLE_ADMINISTRATION === 'true' && ['Admin','Super Admin'].includes(user?.role ?? '');
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -41,11 +43,12 @@ export const PlatformWorkspace: React.FC = () => {
             {documentsEnabled && <button type="button" onClick={() => setActive('documents')} className={active === 'documents' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Documents</button>}
             {recruitmentEnabled && <button type="button" onClick={() => setActive('recruitment')} className={active === 'recruitment' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ClipboardList className="mr-1 inline" size={15}/> Recruitment</button>}
             {programmesEnabled && <button type="button" onClick={() => setActive('programmes')} className={active === 'programmes' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><CalendarDays className="mr-1 inline" size={15}/> Programmes</button>}
+            {administrationEnabled && <button type="button" onClick={() => setActive('administration')} className={active === 'administration' ? 'whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100'}><ShieldCheck className="mr-1 inline" size={15}/> Administration</button>}
           </div>
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
-      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : <MembershipWorkspace />}
+      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : active === 'administration' && administrationEnabled ? <AdministrationWorkspace /> : <MembershipWorkspace />}
     </div>
   );
 };
