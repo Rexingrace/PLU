@@ -6,6 +6,7 @@ create schema if not exists vault;
 create table vault.decrypted_secrets(name text primary key, decrypted_secret text not null);
 insert into vault.decrypted_secrets(name,decrypted_secret) values ('plu_nin_hmac_key','test-only-hmac-secret-not-for-production');
 create schema if not exists auth;
+create schema if not exists storage;
 create table if not exists auth.users (id uuid primary key);
 insert into auth.users(id) values
 ('10000000-0000-4000-8000-000000000001'),
@@ -17,6 +18,27 @@ insert into auth.users(id) values
 ('10000000-0000-4000-8000-000000000007'),
 ('10000000-0000-4000-8000-000000000008')
 on conflict do nothing;
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null,
+  name text not null,
+  owner_id uuid,
+  created_at timestamptz not null default now(),
+  unique(bucket_id,name)
+);
+alter table storage.objects enable row level security;
+create or replace function storage.foldername(p_name text)
+returns text[]
+language sql
+immutable
+as $function$
+  select case when p_name is null or strpos(p_name,'/')=0 then array[]::text[]
+    else (string_to_array(p_name,'/'))[1:array_length(string_to_array(p_name,'/'),1)-1]
+  end
+$function$;
+grant usage on schema storage to authenticated,anon,service_role;
+grant select,insert,update,delete on storage.objects to authenticated;
+
 create schema if not exists private;
 create role anon nologin;
 create role authenticated nologin;
@@ -113,10 +135,33 @@ create table public.documents (
   storage_path text not null unique,
   original_filename text not null default 'test.pdf',
   mime_type text not null default 'application/pdf',
-  size_bytes bigint not null default 0,
+  size_bytes bigint not null default 0 check(size_bytes>=0),
   uploaded_by uuid,
+  document_type text not null default 'other',
+  review_status text not null default 'pending_review' check(review_status in ('pending_review','approved','rejected')),
+  reviewed_by uuid,
+  reviewed_at timestamptz,
+  bucket_id text not null default 'plu-private-documents',
+  org_unit_id uuid references public.org_units(id),
+  review_notes text,
+  expires_at date,
+  supersedes_document_id uuid references public.documents(id),
   created_at timestamptz not null default now()
 );
+alter table public.documents enable row level security;
+create policy "documents uploaded by signed in user" on public.documents for insert to authenticated with check(true);
+create policy "documents visible to owner or authorized staff" on public.documents for select to authenticated using(true);
+create policy "documents reviewed by authorized staff" on public.documents for update to authenticated using(true) with check(true);
+grant all on public.documents to authenticated;
+
+create policy "private docs upload own folder" on storage.objects for insert to authenticated
+with check(bucket_id='plu-private-documents' and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy "private docs read owner or authorized staff" on storage.objects for select to authenticated
+using(bucket_id='plu-private-documents' and true);
+create policy "private docs update own folder or admin" on storage.objects for update to authenticated
+using(bucket_id='plu-private-documents' and true) with check(bucket_id='plu-private-documents' and true);
+create policy "private docs delete own folder or admin" on storage.objects for delete to authenticated
+using(bucket_id='plu-private-documents' and true);
 
 create table public.audit_events (
   id bigint generated always as identity primary key,
