@@ -47,7 +47,7 @@ begin
 end $$;
 
 -- Same phone, different NIN is accepted only into manual review.
-do $
+do $$
 declare v_status text;
 begin
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',false);
@@ -64,7 +64,7 @@ end $$;
 -- RLS tests: applicants see only their own applications; district reviewers see only their district.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
-do $
+do $$
 declare v_apps int; v_people int;
 begin
  select count(*) into v_apps from public.membership_applications;
@@ -72,7 +72,7 @@ begin
  if v_apps <> 1 or v_people <> 1 then raise exception 'Applicant can see records outside their own account'; end if;
 end $;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
-do $
+do $$
 declare v_apps int; v_people int;
 begin
  select count(*) into v_apps from public.membership_applications;
@@ -80,7 +80,7 @@ begin
  if v_apps <> 2 or v_people <> 2 then raise exception 'In-scope district reviewer cannot see the complete district queue'; end if;
 end $;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
-do $
+do $$
 declare v_apps int; v_people int;
 begin
  select count(*) into v_apps from public.membership_applications;
