@@ -76,6 +76,8 @@ as $function$
     else null
   end
 $function$;
+revoke all on function private.expected_org_parent(text) from public,anon;
+grant execute on function private.expected_org_parent(text) to authenticated,service_role;
 
 create or replace function private.validate_org_unit_hierarchy()
 returns trigger
