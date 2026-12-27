@@ -26,10 +26,6 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (requestUrl.origin !== new URL(request.url).origin) {
-      return jsonError(400, "Invalid request.");
-    }
-
     const origin = request.headers.get("origin");
     if (origin) {
       try {
