@@ -104,5 +104,6 @@ before insert or update of unit_type, parent_id, is_active
 on public.org_units
 for each row execute function private.validate_org_unit_hierarchy();
 
-revoke all on function private.expected_org_parent(text) from public, anon, authenticated;
+revoke all on function private.expected_org_parent(text) from public, anon;
+grant execute on function private.expected_org_parent(text) to authenticated, service_role;
 revoke all on function private.validate_org_unit_hierarchy() from public, anon, authenticated;
