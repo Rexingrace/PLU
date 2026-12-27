@@ -20,13 +20,6 @@ type ApplicationRow = {
   } | null;
 };
 
-const hashNin = async (value: string): Promise<string> => {
-  if (!globalThis.crypto?.subtle) throw new Error('Secure browser cryptography is unavailable. Update your browser and try again.');
-  const bytes = new TextEncoder().encode(value.replace(/\s+/g, '').toUpperCase());
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-};
-
 export const MembershipWorkspace: React.FC = () => {
   const { user, hasPermission, logout } = useAuth();
   const canRegister = hasPermission('register_members');
@@ -47,6 +40,7 @@ export const MembershipWorkspace: React.FC = () => {
   const [region, setRegion] = useState(user?.scopeType === 'region' ? user.scopeId || '' : 'Central');
   const [district, setDistrict] = useState(user?.scopeType === 'district' ? user.scopeId || '' : '');
   const [source, setSource] = useState('Office Walk-in');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const refresh = useCallback(async () => {
     if (!supabase) {
@@ -76,7 +70,7 @@ export const MembershipWorkspace: React.FC = () => {
     if (!supabase) return;
     setError(''); setNotice(''); setDuplicate('');
     if (nin.trim().length !== 14) {
-      setError('Enter the 14-character Ugandan NIN. It is fingerprinted in this browser and is not sent in plain text.');
+      setError('Enter the 14-character Ugandan NIN. It is protected by server-side fingerprinting and is not stored in plain text.');
       return;
     }
     if (!fullName.trim() || !phone.trim() || !district.trim()) {
@@ -86,11 +80,10 @@ export const MembershipWorkspace: React.FC = () => {
     setBusy(true);
     try {
       const normalizedNin = nin.replace(/\s+/g, '').toUpperCase();
-      const ninHash = await hashNin(normalizedNin);
+      
       const { data, error: rpcError } = await supabase.rpc('submit_membership_application', {
         p_full_name: fullName.trim(),
-        p_nin_hash: ninHash,
-        p_nin_last4: normalizedNin.slice(-4),
+        p_nin: normalizedNin,
         p_phone: phone.trim(),
         p_email: email.trim() || null,
         p_date_of_birth: dob || null,
@@ -99,7 +92,7 @@ export const MembershipWorkspace: React.FC = () => {
         p_region: region.trim(),
         p_district: district.trim(),
         p_source: source,
-        p_idempotency_key: crypto.randomUUID(),
+        p_idempotency_key: idempotencyKey,
       });
       if (rpcError) throw rpcError;
       const result = Array.isArray(data) ? data[0] : data;
@@ -109,6 +102,7 @@ export const MembershipWorkspace: React.FC = () => {
       } else {
         setNotice(`Application submitted: ${result.application_number || result.application_id}. Status: ${result.duplicate_status === 'Possible Match' ? 'Under review — phone collision detected' : 'Submitted'}.`);
         setNin('');
+        setIdempotencyKey(crypto.randomUUID());
         setFullName(''); setPhone(''); setEmail(''); setDob(''); setAddress('');
         await refresh();
       }
@@ -183,7 +177,7 @@ export const MembershipWorkspace: React.FC = () => {
           <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
             <div className="mb-5 flex items-center gap-3">
               <UserPlus className="text-amber-400" />
-              <div><h2 className="font-semibold">Register a member</h2><p className="text-xs text-slate-400">Identity numbers are hashed in the browser before submission.</p></div>
+              <div><h2 className="font-semibold">Register a member</h2><p className="text-xs text-slate-400">Identity numbers are fingerprinted server-side using a protected secret.</p></div>
             </div>
             <form onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="text-sm">Full legal name<input required maxLength={160} value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2" /></label>
