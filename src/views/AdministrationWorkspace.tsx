@@ -32,15 +32,17 @@ export const AdministrationWorkspace:React.FC=()=>{
   const load=useCallback(async()=>{
     if(!supabase){setError('Administration services are temporarily unavailable.');setLoading(false);return;}
     setLoading(true);setError('');
-    const [p,u,a]=await Promise.all([
+    const [p,u]=await Promise.all([
       supabase.from('user_profiles').select('id,email,display_name,phone,role,scope_type,scope_id,is_active,deactivated_at,created_at').order('display_name'),
       supabase.from('org_units').select('id,name,unit_type,code,parent_id').eq('is_active',true).order('name'),
-      supabase.from('audit_events').select('id,actor_user_id,action,entity_type,entity_id,created_at').order('created_at',{ascending:false}).limit(100),
     ]);
+    const a=canManageAllAccounts
+      ? await supabase.from('audit_events').select('id,actor_user_id,action,entity_type,entity_id,created_at').order('created_at',{ascending:false}).limit(100)
+      : {data:[],error:null};
     if(p.error||u.error||a.error)setError('Administration records could not be loaded. Check your assigned permissions.');
     setProfiles((p.data??[]) as Profile[]);setUnits((u.data??[]) as Unit[]);setAudit((a.data??[]) as Audit[]);
     setLoading(false);
-  },[]);
+  },[canManageAllAccounts]);
   useEffect(()=>{void load();},[load]);
 
   const unitNames=useMemo(()=>new Map(units.map((u)=>[u.id,u.name])),[units]);
@@ -114,7 +116,7 @@ export const AdministrationWorkspace:React.FC=()=>{
 
         {canManageAllAccounts&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Account deactivation reason</h2><p className="mt-1 text-xs text-slate-500">A reason is required when deactivating an account. Re-activation restores access through the assigned role.</p><input value={deactivationReason} onChange={(e)=>setDeactivationReason(e.target.value)} maxLength={500} placeholder="Reason for access change" className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/></section>}
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 px-5 py-4"><h2 className="font-semibold">Recent audit history</h2><p className="text-xs text-slate-500">Administrative and operational changes recorded by the system.</p></div>{audit.length===0?<p className="p-6 text-sm text-slate-500">No audit events are available.</p>:<div className="divide-y divide-slate-100">{audit.map((item)=><article key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3"><div><p className="text-sm font-medium">{item.action.replaceAll('.',' · ')}</p><p className="text-xs text-slate-500">{item.entity_type} · {item.entity_id}</p></div><span className="text-xs text-slate-500">{new Date(item.created_at).toLocaleString()}</span></article>)}</div>}</section>
+        {canManageAllAccounts&&<section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 px-5 py-4"><h2 className="font-semibold">Recent audit history</h2><p className="text-xs text-slate-500">Administrative and operational changes recorded by the system.</p></div>{audit.length===0?<p className="p-6 text-sm text-slate-500">No audit events are available.</p>:<div className="divide-y divide-slate-100">{audit.map((item)=><article key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3"><div><p className="text-sm font-medium">{item.action.replaceAll('.',' · ')}</p><p className="text-xs text-slate-500">{item.entity_type} · {item.entity_id}</p></div><span className="text-xs text-slate-500">{new Date(item.created_at).toLocaleString()}</span></article>)}</div>}</section>}
       </div>
     </main>
   );
