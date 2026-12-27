@@ -2,11 +2,11 @@
 \set ON_ERROR_STOP on
 
 insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id) values
-('10000000-0000-4000-8000-000000000001','registrar@test.invalid','Registrar','mobilizer','district','Kampala District'),
-('10000000-0000-4000-8000-000000000002','reviewer@test.invalid','Reviewer','district','district','Kampala District'),
+('10000000-0000-4000-8000-000000000001','registrar@test.invalid','Registrar','mobilizer','district','Kampala'),
+('10000000-0000-4000-8000-000000000002','reviewer@test.invalid','Reviewer','district','district','Kampala'),
 ('10000000-0000-4000-8000-000000000003','outsider@test.invalid','Outside reviewer','district','district','Wakiso District'),
 ('10000000-0000-4000-8000-000000000004','admin@test.invalid','Administrator','administrator',null,null),
-('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala District')
+('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala')
 on conflict (id) do nothing;
 
 insert into public.org_units(id,unit_type,name,code,parent_id) values
