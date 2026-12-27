@@ -377,6 +377,7 @@ declare
   v_account_id uuid;
   v_counter_id uuid;
   v_direction text;
+  v_existing_status text;
 begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
   select * into v_profile from public.user_profiles where id=v_user_id;
@@ -395,10 +396,10 @@ begin
     raise exception 'Only posted transactions can be reversed' using errcode='23514';
   end if;
 
-  select id,transaction_number into v_reversal_id,v_number
+  select id,transaction_number,status into v_reversal_id,v_number,v_existing_status
   from public.finance_transactions where created_by=v_user_id and request_id=p_request_id;
   if v_reversal_id is not null then
-    return query select v_reversal_id,v_number,'submitted'::text;
+    return query select v_reversal_id,v_number,v_existing_status;
     return;
   end if;
   if exists(select 1 from public.finance_transactions where reversal_of=p_transaction_id) then
