@@ -194,7 +194,7 @@ export const OrganizationWorkspace: React.FC = () => {
     setSaving(true);
     setError('');
     setNotice('');
-    const { error: updateError } = canManageLocal
+    const updateError = canManageLocal
       ? (await supabase.rpc('admin_update_scoped_org_unit', { p_unit_id: unit.id, p_name: unit.name, p_code: unit.code, p_is_active: !unit.is_active })).error
       : (await supabase.from('org_units').update({ is_active: !unit.is_active }).eq('id', unit.id)).error;
     if (updateError) {
