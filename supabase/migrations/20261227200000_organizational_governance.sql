@@ -162,13 +162,13 @@ create policy "vacancies visible within organizational scope"
 on public.organizational_vacancies for select to authenticated
 using (
   (unit_id is not null and private.can_access_org_unit(unit_id))
-  or (unit_id is null and private.has_role(array['administrator','secretary','leadership']))
+  or (unit_id is null and exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary','leadership')))
 );
 create policy "vacancies managed within organizational scope"
 on public.organizational_vacancies for all to authenticated
 using (
   (unit_id is not null and private.can_manage_org_unit(unit_id))
-  or (unit_id is null and private.has_role(array['administrator','secretary']))
+  or (unit_id is null and exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary')))
 )
 with check (
   (unit_id is not null and private.can_manage_org_unit(unit_id))
