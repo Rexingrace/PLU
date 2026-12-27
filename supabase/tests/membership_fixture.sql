@@ -166,6 +166,24 @@ using(bucket_id='plu-private-documents' and true) with check(bucket_id='plu-priv
 create policy "private docs delete own folder or admin" on storage.objects for delete to authenticated
 using(bucket_id='plu-private-documents' and true);
 
+create table public.sync_receipts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  idempotency_key text not null,
+  entity_type text not null,
+  entity_id uuid,
+  status text not null default 'accepted' check(status in ('accepted','processed','failed')),
+  result jsonb,
+  created_at timestamptz not null default now(),
+  unique(user_id,idempotency_key)
+);
+alter table public.sync_receipts enable row level security;
+create policy "sync receipts created by user" on public.sync_receipts
+for insert to authenticated with check(user_id=(select auth.uid()));
+create policy "sync receipts owned by user" on public.sync_receipts
+for select to authenticated using(user_id=(select auth.uid()));
+grant select,insert on public.sync_receipts to authenticated;
+
 create table public.audit_events (
   id bigint generated always as identity primary key,
   actor_user_id uuid,
