@@ -6,7 +6,7 @@ on:
     paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'worker/**', 'wrangler.jsonc', 'vite.config.ts', 'tsconfig.json']
   pull_request:
     branches: [Plu.re, main, feat/membership-approval-workflow]
-    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
+    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'worker/**', 'wrangler.jsonc', 'vite.config.ts', 'tsconfig.json']
 
 permissions:
   contents: read
