@@ -171,7 +171,7 @@ on public.meeting_attendees for insert to authenticated
 with check (
   recorded_by=(select auth.uid())
   and exists(select 1 from public.meeting_records m where m.id=meeting_id and private.can_manage_org_unit(m.unit_id))
-  and exists(select 1 from public.members mb where mb.id=member_id and mb.status='active')
+  and private.member_belongs_to_org_unit(member_id,(select m.unit_id from public.meeting_records m where m.id=meeting_id))
 );
 
 revoke all on public.programme_event_registrations from authenticated;
@@ -192,6 +192,59 @@ grant insert,update on public.programme_events to authenticated;
 revoke all on public.meeting_records from authenticated;
 grant select,insert,update on public.meeting_records to authenticated;
 
+create or replace function private.guard_programme_scope_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if tg_table_name='programme_events' then
+    if new.unit_id is distinct from old.unit_id or new.created_by is distinct from old.created_by
+       or new.organizer_user_id is distinct from old.organizer_user_id then
+      raise exception 'Event owner and organizational scope are immutable';
+    end if;
+    if new.ends_at is not null and new.starts_at is not null and new.ends_at<new.starts_at then
+      raise exception 'Event end must be after its start';
+    end if;
+  elsif tg_table_name='meeting_records' then
+    if new.unit_id is distinct from old.unit_id or new.created_by is distinct from old.created_by then
+      raise exception 'Meeting owner and organizational scope are immutable';
+    end if;
+  elsif tg_table_name='programmes' then
+    if new.unit_id is distinct from old.unit_id or new.created_by is distinct from old.created_by
+       or new.owner_user_id is distinct from old.owner_user_id then
+      raise exception 'Programme owner and organizational scope are immutable';
+    end if;
+  elsif tg_table_name='programme_milestones' then
+    if new.programme_id is distinct from old.programme_id or new.created_by is distinct from old.created_by then
+      raise exception 'Milestone programme and creator are immutable';
+    end if;
+  elsif tg_table_name='programme_kpis' then
+    if new.programme_id is distinct from old.programme_id then
+      raise exception 'KPI programme is immutable';
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_programme_scope_update() from public,anon,authenticated;
+drop trigger if exists guard_programme_event_scope on public.programme_events;
+create trigger guard_programme_event_scope before update on public.programme_events
+for each row execute function private.guard_programme_scope_update();
+drop trigger if exists guard_meeting_record_scope on public.meeting_records;
+create trigger guard_meeting_record_scope before update on public.meeting_records
+for each row execute function private.guard_programme_scope_update();
+drop trigger if exists guard_programme_scope on public.programmes;
+create trigger guard_programme_scope before update on public.programmes
+for each row execute function private.guard_programme_scope_update();
+drop trigger if exists guard_programme_milestone_scope on public.programme_milestones;
+create trigger guard_programme_milestone_scope before update on public.programme_milestones
+for each row execute function private.guard_programme_scope_update();
+drop trigger if exists guard_programme_kpi_scope on public.programme_kpis;
+create trigger guard_programme_kpi_scope before update on public.programme_kpis
+for each row execute function private.guard_programme_scope_update();
+
 create or replace function public.register_for_programme_event(p_event_id uuid,p_member_id uuid)
 returns uuid
 language plpgsql
@@ -202,6 +255,7 @@ declare
   v_user_id uuid:=auth.uid();
   v_event public.programme_events%rowtype;
   v_registration_id uuid;
+  v_existing_status text;
   v_count integer;
 begin
   if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
@@ -213,16 +267,23 @@ begin
   if not exists(select 1 from public.members m where m.id=p_member_id and m.owner_user_id=v_user_id and m.status='active') then
     raise exception 'An active membership record is required to register' using errcode='42501';
   end if;
-  select id into v_registration_id from public.programme_event_registrations
+  select id,registration_status into v_registration_id,v_existing_status
+  from public.programme_event_registrations
   where event_id=p_event_id and attendee_user_id=v_user_id;
-  if v_registration_id is not null then return v_registration_id; end if;
+  if v_registration_id is not null and v_existing_status in ('registered','attended') then return v_registration_id; end if;
   if v_event.capacity is not null then
     select count(*)::integer into v_count from public.programme_event_registrations
     where event_id=p_event_id and registration_status in ('registered','attended');
     if v_count>=v_event.capacity then raise exception 'Event capacity has been reached' using errcode='23514'; end if;
   end if;
-  insert into public.programme_event_registrations(event_id,member_id,attendee_user_id)
-  values(p_event_id,p_member_id,v_user_id) returning id into v_registration_id;
+  if v_registration_id is not null then
+    update public.programme_event_registrations
+    set member_id=p_member_id,registration_status='registered',registered_at=now(),checked_in_at=null,checked_in_by=null
+    where id=v_registration_id;
+  else
+    insert into public.programme_event_registrations(event_id,member_id,attendee_user_id)
+    values(p_event_id,p_member_id,v_user_id) returning id into v_registration_id;
+  end if;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values(v_user_id,'event.registration.created','programme_event_registration',v_registration_id,jsonb_build_object('event_id',p_event_id));
   return v_registration_id;
