@@ -35,84 +35,6 @@ revoke all on function private.is_active_user() from public,anon;
 revoke all on function private.enforce_active_actor() from public,anon,authenticated;
 grant execute on function private.is_active_user() to authenticated,service_role;
 
--- Keep legacy profile/owner policies from bypassing the active-account boundary.
-create or replace function private.can_access_record(
-  record_region text,
-  record_district text,
-  owner_id uuid
-)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $function$
-  select private.is_active_user() and (
-    private.has_role(array['administrator','secretary','leadership'])
-    or (
-      private.has_role(array['district','mobilizer','finance'])
-      and exists (
-        select 1 from public.user_profiles p
-        where p.id=(select auth.uid()) and p.is_active is true
-          and (
-            p.scope_type='national'
-            or (p.scope_type='region' and p.scope_id=record_region)
-            or (p.scope_type='district' and p.scope_id=record_district)
-          )
-      )
-    )
-    or (owner_id is not null and owner_id=(select auth.uid()))
-  )
-$function$;
-revoke all on function private.can_access_record(text,text,uuid) from public,anon;
-grant execute on function private.can_access_record(text,text,uuid) to authenticated,service_role;
-
-drop policy if exists "org units visible to signed in users" on public.org_units;
-create policy "org units visible to active signed in users"
-on public.org_units for select to authenticated
-using (private.is_active_user());
-
-drop policy if exists "applications visible to applicant or staff" on public.membership_applications;
-create policy "applications visible to active applicant or staff"
-on public.membership_applications for select to authenticated
-using (
-  private.is_active_user()
-  and (
-    applicant_user_id=(select auth.uid())
-    or private.is_staff()
-  )
-);
-
-drop policy if exists "people visible to applicant or scoped reviewer" on public.people;
-create policy "people visible to active applicant or scoped reviewer"
-on public.people for select to authenticated
-using (
-  private.is_active_user()
-  and exists (
-    select 1 from public.membership_applications a
-    where a.person_id=people.id
-      and (
-        a.applicant_user_id=(select auth.uid())
-        or exists (
-          select 1 from public.user_profiles up
-          where up.id=(select auth.uid()) and up.is_active is true
-            and (
-              up.role in ('administrator','super_administrator','secretary','leadership')
-              or (up.role='district' and up.scope_type='district' and up.scope_id=a.district)
-            )
-        )
-      )
-  )
-);
-
-drop policy if exists "members visible within authorized scope" on public.members;
-create policy "members visible within active authorized scope"
-on public.members for select to authenticated
-using (
-  private.is_active_user()
-  and private.can_access_record(region,district,owner_user_id)
-);
-
 create or replace function private.can_access_org_unit(p_unit_id uuid)
 returns boolean
 language sql
@@ -191,6 +113,85 @@ revoke all on function private.jwt_role() from public,anon;
 revoke all on function private.has_role(text[]) from public,anon;
 grant execute on function private.jwt_role() to authenticated,service_role;
 grant execute on function private.has_role(text[]) to authenticated,service_role;
+
+-- Keep legacy profile/owner policies from bypassing the active-account boundary.
+create or replace function private.can_access_record(
+  record_region text,
+  record_district text,
+  owner_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.is_active_user() and (
+    private.has_role(array['administrator','secretary','leadership'])
+    or (
+      private.has_role(array['district','mobilizer','finance'])
+      and exists (
+        select 1 from public.user_profiles p
+        where p.id=(select auth.uid()) and p.is_active is true
+          and (
+            p.scope_type='national'
+            or (p.scope_type='region' and p.scope_id=record_region)
+            or (p.scope_type='district' and p.scope_id=record_district)
+          )
+      )
+    )
+    or (owner_id is not null and owner_id=(select auth.uid()))
+  )
+$function$;
+revoke all on function private.can_access_record(text,text,uuid) from public,anon;
+grant execute on function private.can_access_record(text,text,uuid) to authenticated,service_role;
+
+drop policy if exists "org units visible to signed in users" on public.org_units;
+create policy "org units visible to active signed in users"
+on public.org_units for select to authenticated
+using (private.is_active_user());
+
+drop policy if exists "applications visible to applicant or staff" on public.membership_applications;
+create policy "applications visible to active applicant or staff"
+on public.membership_applications for select to authenticated
+using (
+  private.is_active_user()
+  and (
+    applicant_user_id=(select auth.uid())
+    or private.has_role(array['administrator','secretary','mobilizer','district','finance','leadership'])
+  )
+);
+
+drop policy if exists "people visible to applicant or scoped reviewer" on public.people;
+create policy "people visible to active applicant or scoped reviewer"
+on public.people for select to authenticated
+using (
+  private.is_active_user()
+  and exists (
+    select 1 from public.membership_applications a
+    where a.person_id=people.id
+      and (
+        a.applicant_user_id=(select auth.uid())
+        or exists (
+          select 1 from public.user_profiles up
+          where up.id=(select auth.uid()) and up.is_active is true
+            and (
+              up.role in ('administrator','super_administrator','secretary','leadership')
+              or (up.role='district' and up.scope_type='district' and up.scope_id=a.district)
+            )
+        )
+      )
+  )
+);
+
+drop policy if exists "members visible within authorized scope" on public.members;
+create policy "members visible within active authorized scope"
+on public.members for select to authenticated
+using (
+  private.is_active_user()
+  and private.can_access_record(region,district,owner_user_id)
+);
+
 
 create or replace function private.can_manage_user_accounts()
 returns boolean
