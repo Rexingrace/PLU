@@ -161,3 +161,57 @@ for all to authenticated using (
 );
 grant select on public.org_units to authenticated;
 grant insert,update,delete on public.org_units to authenticated;
+
+create table public.messages (
+ id uuid primary key default gen_random_uuid(),
+ sender_user_id uuid not null,
+ recipient_user_id uuid not null,
+ subject text,
+ body text not null,
+ read_at timestamptz,
+ deleted_by_sender_at timestamptz,
+ deleted_by_recipient_at timestamptz,
+ created_at timestamptz not null default now(),
+ request_id uuid
+);
+create table public.internal_memos (
+ id uuid primary key default gen_random_uuid(),
+ title text not null,
+ body text not null,
+ priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+ created_by uuid not null,
+ created_at timestamptz not null default now(),
+ request_id uuid
+);
+create table public.memo_recipients (
+ memo_id uuid not null references public.internal_memos(id) on delete cascade,
+ recipient_user_id uuid not null,
+ acknowledged_at timestamptz,
+ primary key(memo_id,recipient_user_id)
+);
+create table public.notifications (
+ id uuid primary key default gen_random_uuid(),
+ recipient_user_id uuid not null,
+ title text not null,
+ body text,
+ category text,
+ priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+ related_entity_type text,
+ related_entity_id uuid,
+ read_at timestamptz,
+ created_at timestamptz not null default now()
+);
+alter table public.messages enable row level security;
+alter table public.internal_memos enable row level security;
+alter table public.memo_recipients enable row level security;
+alter table public.notifications enable row level security;
+create policy "messages visible to sender or recipient" on public.messages
+for select to authenticated using (sender_user_id=(select auth.uid()) or recipient_user_id=(select auth.uid()));
+create policy "memos visible to author or recipient" on public.internal_memos
+for select to authenticated using (created_by=(select auth.uid()) or exists(select 1 from public.memo_recipients mr where mr.memo_id=internal_memos.id and mr.recipient_user_id=(select auth.uid())));
+create policy "memo recipients visible to recipient or author" on public.memo_recipients
+for select to authenticated using (recipient_user_id=(select auth.uid()) or exists(select 1 from public.internal_memos m where m.id=memo_recipients.memo_id and m.created_by=(select auth.uid())));
+create policy "notifications owned by recipient" on public.notifications
+for select to authenticated using (recipient_user_id=(select auth.uid()));
+grant select on public.messages,public.internal_memos,public.memo_recipients,public.notifications to authenticated;
+grant insert,update,delete on public.messages,public.internal_memos,public.memo_recipients,public.notifications to authenticated;
