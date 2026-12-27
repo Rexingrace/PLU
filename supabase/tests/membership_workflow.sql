@@ -5,7 +5,8 @@ insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id)
 ('10000000-0000-4000-8000-000000000001','registrar@test.invalid','Registrar','mobilizer','district','Kampala'),
 ('10000000-0000-4000-8000-000000000002','reviewer@test.invalid','Reviewer','district','district','Kampala'),
 ('10000000-0000-4000-8000-000000000003','outsider@test.invalid','Outside reviewer','district','district','Wakiso'),
-('10000000-0000-4000-8000-000000000004','admin@test.invalid','Administrator','administrator',null,null);
+('10000000-0000-4000-8000-000000000004','admin@test.invalid','Administrator','administrator',null,null),
+('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala');
 
 -- Registrar submits a valid application.
 set role authenticated;
@@ -46,9 +47,10 @@ begin
 end $$;
 
 -- Same phone, different NIN is accepted only into manual review.
-do $$
+do $
 declare v_status text;
 begin
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',false);
  select duplicate_status into v_status
  from public.submit_membership_application(
   'Second Synthetic Applicant','CF123456789012','+256700000001',null,null,'Female',null,'Central','Kampala','CI fixture','idem-key-000000000003'
@@ -58,6 +60,34 @@ begin
    raise exception 'Phone collision application is not under_review';
  end if;
 end $$;
+
+-- RLS tests: applicants see only their own applications; district reviewers see only their district.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $
+declare v_apps int; v_people int;
+begin
+ select count(*) into v_apps from public.membership_applications;
+ select count(*) into v_people from public.people;
+ if v_apps <> 1 or v_people <> 1 then raise exception 'Applicant can see records outside their own account'; end if;
+end $;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+do $
+declare v_apps int; v_people int;
+begin
+ select count(*) into v_apps from public.membership_applications;
+ select count(*) into v_people from public.people;
+ if v_apps <> 2 or v_people <> 2 then raise exception 'In-scope district reviewer cannot see the complete district queue'; end if;
+end $;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
+do $
+declare v_apps int; v_people int;
+begin
+ select count(*) into v_apps from public.membership_applications;
+ select count(*) into v_people from public.people;
+ if v_apps <> 0 or v_people <> 0 then raise exception 'Out-of-scope district reviewer can see another district records'; end if;
+end $;
+reset role;
 
 -- Reviewer cannot approve their own application; assigned district reviewer can approve in-scope.
 do $$
@@ -115,7 +145,7 @@ end $$;
 reset role;
 do $$
 begin
- if has_function_privilege('anon','public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text)','EXECUTE') then
+ if has_table_privilege('authenticated','public.membership_applications','INSERT') or has_table_privilege('authenticated','public.membership_applications','UPDATE') then\n   raise exception 'Authenticated clients can bypass membership application RPC writes';\n end if;\n if has_table_privilege('authenticated','public.people','INSERT') or has_table_privilege('authenticated','public.members','INSERT') then\n   raise exception 'Authenticated clients can directly create people or members';\n end if;\n if has_function_privilege('anon','public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text)','EXECUTE') then
    raise exception 'Anonymous role can execute registration RPC';
  end if;
  if has_function_privilege('anon','public.approve_membership_application(uuid,text)','EXECUTE') then
