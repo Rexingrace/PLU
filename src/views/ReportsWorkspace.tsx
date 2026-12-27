@@ -73,12 +73,12 @@ export const ReportsWorkspace:React.FC=()=>{
   const exportMembers=async()=>{
     if(!supabase||!canExport)return;
     setBusy(true);setError('');
-    let query=supabase.from('members').select('membership_number,full_name,region,district,status,created_at').order('created_at',{ascending:false});
+    let query=supabase.from('members').select('membership_number,region,district,status,created_at,people(full_name)').order('created_at',{ascending:false});
     if(fromDate)query=query.gte('created_at',fromDate);
     if(toDate)query=query.lte('created_at',toDate+'T23:59:59');
     const {data,error:e}=await query.limit(5000);
     if(e)setError('The membership report could not be exported.');
-    else downloadCsv('plu-membership-report.csv',[['Membership number','Full name','Region','District','Status','Created'],...(data??[]).map((r)=>[r.membership_number,r.full_name,r.region,r.district,r.status,r.created_at])]);
+    else downloadCsv('plu-membership-report.csv',[['Membership number','Full name','Region','District','Status','Created'],...(data??[]).map((r)=>[r.membership_number,(r.people as {full_name?:string}|null)?.full_name??'',r.region,r.district,r.status,r.created_at])]);
     setBusy(false);
   };
 
