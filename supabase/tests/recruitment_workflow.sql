@@ -85,7 +85,7 @@ insert into public.recruitment_activity_attendance(
 
 do $activity$
 begin
-  if (select participant_count from public.recruitment_activities where id='a1000000-0000-4000-8000-000000000001') <> 1 then
+  if (select participant_count from public.recruitment_activities where id=(select id from public.recruitment_activities where title='Community outreach')) <> 1 then
     raise exception 'Activity participant count was not calculated from attendance';
   end if;
   if has_column_privilege('authenticated','public.recruitment_activities','participant_count','UPDATE') then
