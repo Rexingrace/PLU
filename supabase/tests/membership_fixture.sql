@@ -225,6 +225,50 @@ create table public.org_units (
   unique(unit_type,code)
 );
 create index org_units_parent_id_idx on public.org_units(parent_id);
+create table public.recruitment_strategies (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text,
+  status text not null default 'draft',
+  region text,
+  district text,
+  start_date date,
+  end_date date,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.recruitment_strategies enable row level security;
+create policy "strategies managed by authorized staff" on public.recruitment_strategies
+for all to authenticated using(true) with check(true);
+create policy "strategies read by staff" on public.recruitment_strategies
+for select to authenticated using(true);
+grant all on public.recruitment_strategies to authenticated;
+
+create table public.recruitment_activities (
+  id uuid primary key default gen_random_uuid(),
+  strategy_id uuid references public.recruitment_strategies(id),
+  title text not null,
+  description text,
+  activity_type text,
+  status text not null default 'planned',
+  region text,
+  district text,
+  location text,
+  scheduled_at timestamptz,
+  completed_at timestamptz,
+  participant_count integer not null default 0,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.recruitment_activities enable row level security;
+create policy "activities managed by field staff" on public.recruitment_activities
+for all to authenticated using(true) with check(true);
+create policy "activities read by staff" on public.recruitment_activities
+for select to authenticated using(true);
+grant all on public.recruitment_activities to authenticated;
+
 create table public.organizational_vacancies (
   id uuid primary key default gen_random_uuid(),
   title text not null,
