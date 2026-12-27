@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BarChart3, Building2, CalendarDays, ClipboardList, Landmark, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MembershipWorkspace } from './MembershipWorkspace';
-import { OrganizationWorkspace } from './OrganizationWorkspace';
-import { CommunicationsWorkspace } from './CommunicationsWorkspace';
-import { FinanceWorkspace } from './FinanceWorkspace';
-import { DocumentsWorkspace } from './DocumentsWorkspace';
-import { RecruitmentWorkspace } from './RecruitmentWorkspace';
-import { ProgrammesWorkspace } from './ProgrammesWorkspace';
-import { AdministrationWorkspace } from './AdministrationWorkspace';
-import { ReportsWorkspace } from './ReportsWorkspace';
+const MembershipWorkspace = lazy(() => import('./MembershipWorkspace').then((m) => ({ default: m.MembershipWorkspace })));
+const OrganizationWorkspace = lazy(() => import('./OrganizationWorkspace').then((m) => ({ default: m.OrganizationWorkspace })));
+const CommunicationsWorkspace = lazy(() => import('./CommunicationsWorkspace').then((m) => ({ default: m.CommunicationsWorkspace })));
+const FinanceWorkspace = lazy(() => import('./FinanceWorkspace').then((m) => ({ default: m.FinanceWorkspace })));
+const DocumentsWorkspace = lazy(() => import('./DocumentsWorkspace').then((m) => ({ default: m.DocumentsWorkspace })));
+const RecruitmentWorkspace = lazy(() => import('./RecruitmentWorkspace').then((m) => ({ default: m.RecruitmentWorkspace })));
+const ProgrammesWorkspace = lazy(() => import('./ProgrammesWorkspace').then((m) => ({ default: m.ProgrammesWorkspace })));
+const AdministrationWorkspace = lazy(() => import('./AdministrationWorkspace').then((m) => ({ default: m.AdministrationWorkspace })));
+const ReportsWorkspace = lazy(() => import('./ReportsWorkspace').then((m) => ({ default: m.ReportsWorkspace })));
 import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
 type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes' | 'administration' | 'reports';
@@ -51,7 +51,9 @@ export const PlatformWorkspace: React.FC = () => {
           <div className="hidden text-right lg:block"><p className="text-sm font-semibold text-slate-800">{user?.name}</p><p className="text-xs text-slate-500">{user?.role}</p></div>
         </div>
       </header>
-      {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : active === 'administration' && administrationEnabled ? <AdministrationWorkspace /> : active === 'reports' && reportsEnabled ? <ReportsWorkspace /> : <MembershipWorkspace />}
+      <Suspense fallback={<main className="flex min-h-[60vh] items-center justify-center bg-slate-50 text-sm text-slate-600">Loading workspace…</main>}>
+        {active === 'membership' ? <MembershipWorkspace /> : active === 'organization' ? <OrganizationWorkspace /> : active === 'communications' && communicationsEnabled ? <CommunicationsWorkspace /> : active === 'finance' && financeEnabled ? <FinanceWorkspace /> : active === 'documents' && documentsEnabled ? <DocumentsWorkspace /> : active === 'recruitment' && recruitmentEnabled ? <RecruitmentWorkspace /> : active === 'programmes' && programmesEnabled ? <ProgrammesWorkspace /> : active === 'administration' && administrationEnabled ? <AdministrationWorkspace /> : active === 'reports' && reportsEnabled ? <ReportsWorkspace /> : <MembershipWorkspace />}
+      </Suspense>
     </div>
   );
 };
