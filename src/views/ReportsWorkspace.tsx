@@ -35,19 +35,19 @@ export const ReportsWorkspace:React.FC=()=>{
   const load=useCallback(async()=>{
     if(!supabase){setError('Reporting services are temporarily unavailable.');setLoading(false);return;}
     setLoading(true);setError('');
-    const [m,a,f,l,e,ms]=await Promise.all([
+    const [m,a,pending,f,l,e,ms]=await Promise.all([
       supabase.from('members').select('id',{count:'exact',head:true}).eq('status','active'),
-      supabase.from('membership_applications').select('id,status',{count:'exact'}).limit(1000),
+      supabase.from('membership_applications').select('id',{count:'exact',head:true}),
+      supabase.from('membership_applications').select('id',{count:'exact',head:true}).in('status',['submitted','under_review']),
       supabase.from('finance_transactions').select('amount,currency,transaction_type,status,created_at').order('created_at',{ascending:false}).limit(1000),
       supabase.from('recruitment_leads').select('status,created_at').order('created_at',{ascending:false}).limit(1000),
       supabase.from('programme_events').select('status,starts_at').order('starts_at',{ascending:true}).limit(500),
       supabase.from('programme_milestones').select('status,due_date').limit(1000),
     ]);
-    if(m.error||a.error||f.error||l.error||e.error||ms.error)setError('Some report data could not be loaded in your assigned scope.');
+    if(m.error||a.error||pending.error||f.error||l.error||e.error||ms.error)setError('Some report data could not be loaded in your assigned scope.');
     setMembers(m.count??0);
-    const appRows=(a.data??[]) as {status:string}[];
-    setApplications(a.count??appRows.length);
-    setPendingApplications(appRows.filter((row)=>['submitted','under_review'].includes(row.status)).length);
+    setApplications(a.count??0);
+    setPendingApplications(pending.count??0);
     setFinance((f.data??[]) as FinanceRow[]);
     setLeads((l.data??[]) as LeadRow[]);
     setEvents((e.data??[]) as EventRow[]);
@@ -106,16 +106,16 @@ export const ReportsWorkspace:React.FC=()=>{
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Active members</p><p className="mt-1 text-2xl font-bold">{members.toLocaleString()}</p></article>
             <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Applications pending review</p><p className="mt-1 text-2xl font-bold text-amber-700">{pendingApplications.toLocaleString()}</p><p className="mt-1 text-xs text-slate-500">{applications.toLocaleString()} applications visible</p></article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Posted income · UGX</p><p className="mt-1 text-xl font-bold text-emerald-700">{currency(totals.income)}</p></article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Posted expenses · UGX</p><p className="mt-1 text-xl font-bold">{currency(totals.expenses)}</p><p className="mt-1 text-xs text-slate-500">Net: {currency(totals.net)}</p></article>
+            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Recent posted income · UGX</p><p className="mt-1 text-xl font-bold text-emerald-700">{currency(totals.income)}</p></article>
+            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Recent posted expenses · UGX</p><p className="mt-1 text-xl font-bold">{currency(totals.expenses)}</p><p className="mt-1 text-xs text-slate-500">Net: {currency(totals.net)}</p></article>
           </section>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Recruitment prospects</p><p className="mt-1 text-2xl font-bold">{leadCounts.total}</p><p className="mt-1 text-xs text-slate-500">{leadCounts.new} new · {leadCounts.contacted} contacted</p></article>
+            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Recruitment prospects · recent records</p><p className="mt-1 text-2xl font-bold">{leadCounts.total}</p><p className="mt-1 text-xs text-slate-500">{leadCounts.new} new · {leadCounts.contacted} contacted</p></article>
             <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Possible duplicate prospects</p><p className="mt-1 text-2xl font-bold text-amber-700">{leadCounts.duplicate}</p></article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Upcoming events</p><p className="mt-1 text-2xl font-bold">{upcomingEvents}</p></article>
-            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Overdue milestones</p><p className="mt-1 text-2xl font-bold text-amber-700">{overdueMilestones}</p></article>
+            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Upcoming events · visible scope</p><p className="mt-1 text-2xl font-bold">{upcomingEvents}</p></article>
+            <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Overdue milestones · visible scope</p><p className="mt-1 text-2xl font-bold text-amber-700">{overdueMilestones}</p></article>
           </section>
-          {canExport&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Export reports</h2><p className="mt-1 text-xs text-slate-500">Exports include only records returned by your access permissions. Sensitive identity numbers are never included.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-medium">From date<input type="date" value={fromDate} onChange={(e)=>setFromDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label><label className="space-y-1 text-sm font-medium">To date<input type="date" value={toDate} onChange={(e)=>setToDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void exportMembers()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white"><Download size={15}/> Membership CSV</button><button type="button" disabled={busy} onClick={()=>void exportFinance()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Finance CSV</button></div></section>}
+          {canExport&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Export reports</h2><p className="mt-1 text-xs text-slate-500">Exports include only records returned by your access permissions. Sensitive identity numbers are never included. Dashboard finance totals use the latest 1,000 visible transactions.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-medium">From date<input type="date" value={fromDate} onChange={(e)=>setFromDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label><label className="space-y-1 text-sm font-medium">To date<input type="date" value={toDate} onChange={(e)=>setToDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void exportMembers()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white"><Download size={15}/> Membership CSV</button><button type="button" disabled={busy} onClick={()=>void exportFinance()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Finance CSV</button></div></section>}
         </div>}
       </div>
     </main>
