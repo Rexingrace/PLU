@@ -173,7 +173,7 @@ begin
   if p_request_id is null
      or length(trim(coalesce(p_title,''))) not between 1 and 160
      or length(trim(coalesce(p_body,''))) not between 1 and 10000
-     or p_priority not in ('low','normal','high','urgent')
+     or coalesce(p_priority,'') not in ('low','normal','high','urgent')
      or coalesce(array_length(p_recipient_user_ids,1),0) not between 1 and 500 then
     raise exception 'Memo details or recipient list are invalid';
   end if;
