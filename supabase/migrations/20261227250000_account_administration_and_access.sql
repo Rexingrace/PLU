@@ -5,6 +5,15 @@ alter table public.user_profiles
   add column if not exists deactivated_by uuid references auth.users(id) on delete set null,
   add column if not exists deactivation_reason text;
 
+alter table public.user_profiles
+  drop constraint if exists user_profiles_role_check;
+alter table public.user_profiles
+  add constraint user_profiles_role_check
+  check (role = any (array[
+    'super_administrator','administrator','secretary','mobilizer',
+    'district','finance','member','leadership'
+  ]::text[]));
+
 create or replace function private.is_active_user()
 returns boolean
 language sql
