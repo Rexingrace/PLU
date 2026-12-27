@@ -7,11 +7,28 @@ type FinanceRow={amount:number;currency:string;transaction_type:string;status:st
 type LeadRow={status:string;created_at:string};
 type EventRow={status:string;starts_at:string|null};
 type MilestoneRow={status:string;due_date:string|null};
-const csvCell=(value:unknown)=>'"'+String(value??'').replaceAll('"','""')+'"';
+const csvCell=(value:unknown)=>{
+  const text=String(value??'');
+  const safe=/^[\\u0000-\\u0020]*[=+\\-@]/.test(text)?\x27\x27+text:text;
+  return '"'+safe.replaceAll('"','""')+'"';
+};
 const downloadCsv=(filename:string,rows:unknown[][])=>{
-  const content=rows.map((row)=>row.map(csvCell).join(',')).join('\r\n');
+  const content='\\uFEFF'+rows.map((row)=>row.map(csvCell).join(',')).join('\\r\\n');
   const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
-  const link=document.createElement('a');link.href=url;link.download=filename;link.click();URL.revokeObjectURL(url);
+  const link=document.createElement('a');
+  link.href=url;link.download=filename;link.style.display='none';
+  document.body.appendChild(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+const fetchAllPages=async <T,>(query:{range:(from:number,to:number)=>PromiseLike<{data:T[]|null;error:unknown|null}>}):Promise<T[]>=>{
+  const rows:T[]=[];
+  for(let offset=0;;offset+=1000){
+    const {data,error}=await query.range(offset,offset+999);
+    if(error)throw error;
+    const page=data??[];
+    rows.push(...page);
+    if(page.length<1000)return rows;
+  }
 };
 
 export const ReportsWorkspace:React.FC=()=>{
@@ -76,10 +93,11 @@ export const ReportsWorkspace:React.FC=()=>{
     let query=supabase.from('members').select('membership_number,region,district,status,created_at,people(full_name)').order('created_at',{ascending:false});
     if(fromDate)query=query.gte('created_at',fromDate);
     if(toDate)query=query.lte('created_at',toDate+'T23:59:59');
-    const {data,error:e}=await query.limit(5000);
-    if(e)setError('The membership report could not be exported.');
-    else downloadCsv('plu-membership-report.csv',[['Membership number','Full name','Region','District','Status','Created'],...(data??[]).map((r)=>[r.membership_number,(r.people as {full_name?:string}|null)?.full_name??'',r.region,r.district,r.status,r.created_at])]);
-    setBusy(false);
+    try{
+      const data=await fetchAllPages(query);
+      downloadCsv('plu-membership-report.csv',[['Membership number','Full name','Region','District','Status','Created'],...data.map((r)=>[r.membership_number,(r.people as {full_name?:string}|null)?.full_name??'',r.region,r.district,r.status,r.created_at])]);
+    }catch{setError('The membership report could not be exported.');}
+    finally{setBusy(false);}
   };
 
   const exportFinance=async()=>{
@@ -88,10 +106,11 @@ export const ReportsWorkspace:React.FC=()=>{
     let query=supabase.from('finance_transactions').select('transaction_number,transaction_type,amount,currency,description,reference,status,created_at').order('created_at',{ascending:false});
     if(fromDate)query=query.gte('created_at',fromDate);
     if(toDate)query=query.lte('created_at',toDate+'T23:59:59');
-    const {data,error:e}=await query.limit(5000);
-    if(e)setError('The financial report could not be exported.');
-    else downloadCsv('plu-financial-report.csv',[['Transaction number','Type','Amount','Currency','Description','Reference','Status','Created'],...(data??[]).map((r)=>[r.transaction_number,r.transaction_type,r.amount,r.currency,r.description,r.reference,r.status,r.created_at])]);
-    setBusy(false);
+    try{
+      const data=await fetchAllPages(query);
+      downloadCsv('plu-financial-report.csv',[['Transaction number','Type','Amount','Currency','Description','Reference','Status','Created'],...data.map((r)=>[r.transaction_number,r.transaction_type,r.amount,r.currency,r.description,r.reference,r.status,r.created_at])]);
+    }catch{setError('The financial report could not be exported.');}
+    finally{setBusy(false);}
   };
 
   const exportRecruitment=async()=>{
@@ -100,10 +119,11 @@ export const ReportsWorkspace:React.FC=()=>{
     let query=supabase.from('recruitment_leads').select('full_name,phone,email,status,lead_source,created_at').order('created_at',{ascending:false});
     if(fromDate)query=query.gte('created_at',fromDate);
     if(toDate)query=query.lte('created_at',toDate+'T23:59:59');
-    const {data,error:e}=await query.limit(5000);
-    if(e)setError('The recruitment report could not be exported.');
-    else downloadCsv('plu-recruitment-report.csv',[['Full name','Phone','Email','Status','Source','Created'],...(data??[]).map((r)=>[r.full_name,r.phone,r.email,r.status,r.lead_source,r.created_at])]);
-    setBusy(false);
+    try{
+      const data=await fetchAllPages(query);
+      downloadCsv('plu-recruitment-report.csv',[['Full name','Phone','Email','Status','Source','Created'],...data.map((r)=>[r.full_name,r.phone,r.email,r.status,r.lead_source,r.created_at])]);
+    }catch{setError('The recruitment report could not be exported.');}
+    finally{setBusy(false);}
   };
 
   const exportProgrammes=async()=>{
@@ -112,10 +132,11 @@ export const ReportsWorkspace:React.FC=()=>{
     let query=supabase.from('programme_events').select('title,event_type,status,starts_at,ends_at,venue,publication_status,registration_open').order('starts_at',{ascending:false});
     if(fromDate)query=query.gte('starts_at',fromDate);
     if(toDate)query=query.lte('starts_at',toDate+'T23:59:59');
-    const {data,error:e}=await query.limit(5000);
-    if(e)setError('The programmes and events report could not be exported.');
-    else downloadCsv('plu-programmes-report.csv',[['Title','Event type','Status','Starts','Ends','Venue','Publication','Registration open'],...(data??[]).map((r)=>[r.title,r.event_type,r.status,r.starts_at,r.ends_at,r.venue,r.publication_status,r.registration_open])]);
-    setBusy(false);
+    try{
+      const data=await fetchAllPages(query);
+      downloadCsv('plu-programmes-report.csv',[['Title','Event type','Status','Starts','Ends','Venue','Publication','Registration open'],...data.map((r)=>[r.title,r.event_type,r.status,r.starts_at,r.ends_at,r.venue,r.publication_status,r.registration_open])]);
+    }catch{setError('The programmes and events report could not be exported.');}
+    finally{setBusy(false);}
   };
 
   const currency=(value:number)=>new Intl.NumberFormat('en-UG',{style:'currency',currency:'UGX',maximumFractionDigits:0}).format(value);
