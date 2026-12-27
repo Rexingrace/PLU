@@ -161,3 +161,76 @@ end
 $audit$;
 
 select 'account administration tests passed' as result;
+
+
+-- District-scoped delegation: appoint a mobilizer only within the district subtree.
+insert into public.org_units(id,unit_type,name,code,parent_id) values
+('30000000-0000-4000-8000-000000000001','national','Delegation Test National','TEST-NAT',null),
+('30000000-0000-4000-8000-000000000002','region','Delegation Test Region','TEST-REG','30000000-0000-4000-8000-000000000001'),
+('30000000-0000-4000-8000-000000000003','district','Delegation Test District','TEST-DIST','30000000-0000-4000-8000-000000000002'),
+('30000000-0000-4000-8000-000000000004','subcounty','Delegation Test Subcounty','TEST-SUB','30000000-0000-4000-8000-000000000003'),
+('30000000-0000-4000-8000-000000000005','district','Out-of-scope Test District','TEST-OUT','30000000-0000-4000-8000-000000000002')
+on conflict(id) do nothing;
+
+insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id,is_active) values
+('10000000-0000-4000-8000-000000000006','district-delegate@test.invalid','District Delegate','district','district','30000000-0000-4000-8000-000000000003',true),
+('10000000-0000-4000-8000-000000000007','local-target@test.invalid','Local Target','member',null,null,true)
+on conflict(id) do nothing;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
+select public.admin_set_scoped_user_role(
+  '10000000-0000-4000-8000-000000000007',
+  'mobilizer',
+  '30000000-0000-4000-8000-000000000004'
+);
+
+do $delegation$
+begin
+  if not exists(
+    select 1 from public.user_profiles
+    where id='10000000-0000-4000-8000-000000000007'
+      and role='mobilizer'
+      and scope_type='subcounty'
+      and scope_id='30000000-0000-4000-8000-000000000004'
+  ) then
+    raise exception 'District officer could not appoint a mobilizer within the assigned district';
+  end if;
+
+  if not exists(
+    select 1 from public.user_profiles
+    where id='10000000-0000-4000-8000-000000000007'
+  ) then
+    raise exception 'District officer cannot view the account within their delegated scope';
+  end if;
+
+  begin
+    perform public.admin_set_scoped_user_role(
+      '10000000-0000-4000-8000-000000000007',
+      'mobilizer',
+      '30000000-0000-4000-8000-000000000005'
+    );
+    raise exception 'District officer assigned a mobilizer outside their scope';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform public.admin_set_scoped_user_role(
+      '10000000-0000-4000-8000-000000000007',
+      'finance',
+      '30000000-0000-4000-8000-000000000004'
+    );
+    raise exception 'District officer assigned a privileged finance role';
+  exception when insufficient_privilege then null;
+  end;
+
+  if not exists(
+    select 1 from public.audit_events
+    where action='administration.scoped_mobilizer_assigned'
+      and entity_id='10000000-0000-4000-8000-000000000007'
+  ) then
+    raise exception 'Scoped mobilizer appointment was not audited';
+  end if;
+end
+$delegation$;
+reset role;
