@@ -69,6 +69,7 @@ jobs:
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231926_local_administration_and_hierarchy_expansion.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231934_grant_local_org_unit_update_rpc.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231949_consent_based_scoped_location_sharing.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227232745_public_programme_event_feed.sql
       - name: Run organization hierarchy integrity tests
         env:
           PGPASSWORD: postgres
@@ -109,5 +110,9 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/location_sharing.sql
+      - name: Run public programme event feed tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/public_programme_event_feed.sql
 
 # Expanded local-administration and consent-based location checks are part of the production-readiness gate.
