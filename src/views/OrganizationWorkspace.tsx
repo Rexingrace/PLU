@@ -214,6 +214,13 @@ export const OrganizationWorkspace: React.FC = () => {
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
         {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
 
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Total units</p><p className="mt-1 text-2xl font-bold">{units.length}</p></div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Active units</p><p className="mt-1 text-2xl font-bold text-emerald-700">{units.filter((unit) => unit.is_active).length}</p></div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Uganda units</p><p className="mt-1 text-2xl font-bold">{units.filter((unit) => !unit.unit_type.startsWith('diaspora_')).length}</p></div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Diaspora units</p><p className="mt-1 text-2xl font-bold">{units.filter((unit) => unit.unit_type.startsWith('diaspora_')).length}</p></div>
+        </section>
+
         {showForm && canManage && (
           <form onSubmit={(event) => void saveUnit(event)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
@@ -237,7 +244,7 @@ export const OrganizationWorkspace: React.FC = () => {
               </label>}
               {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
                 <select value={parentId} onChange={(event) => setParentId(event.target.value)} required className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-                  <option value="">Select {UNIT_LABELS[PARENT_TYPE[unitType] ?? 'national'].toLowerCase()}</option>
+                  <option value="">Select parent unit</option>
                   {parentOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.code ? ` · ${unit.code}` : ''}</option>)}
                 </select>
               </label>}
@@ -256,22 +263,23 @@ export const OrganizationWorkspace: React.FC = () => {
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <div><h2 className="font-semibold">Organizational units</h2><p className="text-xs text-slate-500">{units.length} units · server-backed records</p></div>
-            {loading && <Loader2 className="animate-spin text-slate-500" size={18} />}
+          <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 className="font-semibold">Organizational hierarchy</h2><p className="text-xs text-slate-500">{units.length} units · server-backed records</p></div>
+            <div className="flex items-center gap-2"><label className="relative block w-full sm:w-72"><Search size={16} className="absolute left-3 top-2.5 text-slate-400" /><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search units or codes" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm" /></label>{loading && <Loader2 className="animate-spin text-slate-500" size={18} />}</div>
           </div>
           {loading ? <p className="p-8 text-center text-sm text-slate-500">Loading organizational units…</p> : units.length === 0 ? (
             <div className="p-10 text-center"><Building2 className="mx-auto mb-3 text-slate-400" size={30} /><p className="font-medium">No organizational units have been created.</p><p className="mt-1 text-sm text-slate-500">Start by creating the national unit, then add its regions and lower levels.</p></div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent</th><th className="px-4 py-3">Code</th><th className="px-4 py-3">Status</th>{canManage && <th className="px-4 py-3">Actions</th>}</tr></thead>
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent</th><th className="px-4 py-3">Code</th><th className="px-4 py-3">Country</th><th className="px-4 py-3">Status</th>{canManage && <th className="px-4 py-3">Actions</th>}</tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {sortedUnits.map((unit) => <tr key={unit.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium"><span style={{ paddingLeft: `${Math.min(getUnitDepth(unit, byId), 6) * 14}px` }} className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-500" />{unit.name}</span></td>
                     <td className="px-4 py-3">{UNIT_LABELS[unit.unit_type]}</td>
                     <td className="px-4 py-3 text-slate-600">{unit.parent_id ? byId.get(unit.parent_id)?.name ?? 'Unavailable' : '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs">{unit.code || '—'}</td>
+                    <td className="px-4 py-3 text-xs">{unit.country_code || '—'}</td>
                     <td className="px-4 py-3"><span className={unit.is_active ? 'rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600'}>{unit.is_active ? 'Active' : 'Inactive'}</span></td>
                     {canManage && <td className="px-4 py-3"><div className="flex gap-2">
                       <button type="button" onClick={() => startEdit(unit)} className="rounded-md border border-slate-300 p-2 hover:bg-slate-100" title="Edit unit"><Edit3 size={14} /></button>
@@ -280,6 +288,7 @@ export const OrganizationWorkspace: React.FC = () => {
                   </tr>)}
                 </tbody>
               </table>
+              {sortedUnits.length === 0 && <p className="p-6 text-center text-sm text-slate-500">No units match this search.</p>}
             </div>
           )}
         </section>
