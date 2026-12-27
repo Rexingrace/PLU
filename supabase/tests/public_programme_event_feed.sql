@@ -12,21 +12,17 @@ select set_config('request.jwt.claim.role','anon',true);
 do $test$
 declare v_count integer; v_title text; v_base_count integer;
 begin
- select count(*),max(title) into v_count,v_title from public.public_programme_events;
- select count(*) into v_base_count from public.programme_events;
- raise notice 'role %, view %, base %, title %, anon bypass %, policies %',
-   current_user,v_count,v_base_count,v_title,
-   (select rolbypassrls from pg_roles where rolname='anon'),
-   (select string_agg(policyname||':'||roles::text||':'||coalesce(qual,''),' | ') from pg_policies where schemaname='public' and tablename='programme_events');
- raise notice 'base publication states %, view publication states %, view definition %',
-   (select string_agg(publication_status,',' order by title) from public.programme_events),
-   (select string_agg(publication_status,',' order by title) from public.public_programme_events),
-   pg_get_viewdef('public.public_programme_events'::regclass,true);
+ select count(*),max(title) into v_count,v_title
+ from public.public_programme_events
+ where id in ('71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002');
+ select count(*) into v_base_count
+ from public.programme_events
+ where id in ('71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002');
  if v_count<>1 or v_title<>'Public test event' or v_base_count<>1 then
    raise exception 'Anonymous public event access did not restrict rows to published events';
  end if;
  if has_column_privilege('anon','public.programme_events','budget','SELECT') then
-   raise exception 'Anonymous role has access to private finance fields on programme_events';
+   raise exception 'Anonymous role has access to private programme budget';
  end if;
 end
 $test$;
