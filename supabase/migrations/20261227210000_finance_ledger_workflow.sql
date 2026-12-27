@@ -354,6 +354,88 @@ begin
 end;
 $function$;
 
+create unique index if not exists finance_transactions_one_reversal_per_original
+  on public.finance_transactions(reversal_of) where reversal_of is not null;
+
+create or replace function public.reverse_finance_transaction(
+  p_transaction_id uuid,
+  p_reason text,
+  p_request_id uuid
+)
+returns table(transaction_id uuid,transaction_number text,status text)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_profile public.user_profiles%rowtype;
+  v_original public.finance_transactions%rowtype;
+  v_reversal_id uuid;
+  v_number text;
+  v_type text;
+  v_account_id uuid;
+  v_counter_id uuid;
+  v_direction text;
+begin
+  if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
+  select * into v_profile from public.user_profiles where id=v_user_id;
+  if not found or v_profile.role not in ('administrator','finance') then
+    raise exception 'You are not authorized to request financial reversals' using errcode='42501';
+  end if;
+  if length(trim(coalesce(p_reason,'')))<3 or p_request_id is null then
+    raise exception 'A reversal reason and request key are required' using errcode='22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
+  select * into v_original from public.finance_transactions
+  where id=p_transaction_id for update;
+  if not found then raise exception 'Transaction not found' using errcode='P0002'; end if;
+  if v_original.status<>'posted' then
+    raise exception 'Only posted transactions can be reversed' using errcode='23514';
+  end if;
+
+  select id,transaction_number into v_reversal_id,v_number
+  from public.finance_transactions where created_by=v_user_id and request_id=p_request_id;
+  if v_reversal_id is not null then
+    return query select v_reversal_id,v_number,'submitted'::text;
+    return;
+  end if;
+  if exists(select 1 from public.finance_transactions where reversal_of=p_transaction_id) then
+    raise exception 'This transaction already has a reversal' using errcode='23505';
+  end if;
+
+  v_type := case v_original.transaction_type
+    when 'income' then 'expense'
+    when 'expense' then 'income'
+    else v_original.transaction_type
+  end;
+  v_account_id := case when v_original.transaction_type='transfer' then v_original.counter_account_id else v_original.account_id end;
+  v_counter_id := case when v_original.transaction_type='transfer' then v_original.account_id else v_original.counter_account_id end;
+  v_direction := case when v_original.transaction_type='adjustment' and v_original.adjustment_direction='increase' then 'decrease'
+                      when v_original.transaction_type='adjustment' then 'increase'
+                      else v_original.adjustment_direction end;
+
+  v_number := 'PLU-TXN-'||to_char(now() at time zone 'UTC','YYYY')||'-'||
+    lpad(nextval('public.plu_finance_transaction_number_seq')::text,7,'0');
+  insert into public.finance_transactions(
+    transaction_number,account_id,counter_account_id,transaction_type,amount,currency,
+    description,reference,status,created_by,request_id,adjustment_direction,
+    submitted_at,reversal_of
+  ) values (
+    v_number,v_account_id,v_counter_id,v_type,v_original.amount,v_original.currency,
+    'Reversal of '||coalesce(v_original.transaction_number,p_transaction_id::text)||': '||left(trim(p_reason),450),
+    coalesce(v_original.transaction_number,p_transaction_id::text),'submitted',v_user_id,p_request_id,
+    v_direction,now(),p_transaction_id
+  ) returning id into v_reversal_id;
+
+  insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
+  values(v_user_id,'finance.transaction.reversal_submitted','finance_transaction',v_reversal_id,
+    jsonb_build_object('reversal_of',p_transaction_id,'reason',left(trim(p_reason),2000)));
+  return query select v_reversal_id,v_number,'submitted'::text;
+end;
+$function$;
+
 create or replace function private.prevent_finance_ledger_mutation()
 returns trigger
 language plpgsql
@@ -388,8 +470,10 @@ group by a.id,a.account_code,a.name,a.currency,a.account_class,a.opening_balance
 revoke all on function public.submit_finance_transaction(uuid,uuid,text,numeric,text,text,uuid,text) from public,anon;
 revoke all on function public.review_finance_transaction(uuid,boolean,text) from public,anon;
 revoke all on function public.post_finance_transaction(uuid) from public,anon;
+revoke all on function public.reverse_finance_transaction(uuid,text,uuid) from public,anon;
 grant execute on function public.submit_finance_transaction(uuid,uuid,text,numeric,text,text,uuid,text) to authenticated;
 grant execute on function public.review_finance_transaction(uuid,boolean,text) to authenticated;
 grant execute on function public.post_finance_transaction(uuid) to authenticated;
+grant execute on function public.reverse_finance_transaction(uuid,text,uuid) to authenticated;
 
 grant select on public.finance_ledger_entries,public.finance_account_balances to authenticated;
