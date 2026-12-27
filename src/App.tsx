@@ -1,34 +1,34 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CommunicationProvider } from './context/CommunicationContext';
 import { AppProvider, useApp } from './context/AppContext';
-import { Navbar } from './components/layout/Navbar';
-import { Sidebar } from './components/layout/Sidebar';
-import { NotificationPanel } from './components/communication/NotificationPanel';
-import { MessagesModal } from './components/communication/MessagesModal';
-import { GlobalSearchModal } from './components/common/GlobalSearchModal';
-import { RegistrationModal } from './components/modals/RegistrationModal';
-import { MemberDetailModal } from './components/modals/MemberDetailModal';
-import { ProgrammeDetailModal } from './components/modals/ProgrammeDetailModal';
-import { ProgrammeEvent } from './types';
-
-// Views
-import { LoginView } from './views/LoginView';
-import { DashboardView } from './views/DashboardView';
-import { MembersView } from './views/MembersView';
-import { ProgrammesView } from './views/ProgrammesView';
-import { ApprovalCenterView } from './views/ApprovalCenterView';
-import { VerificationCenterView } from './views/VerificationCenterView';
-import { NationalDrilldownView } from './views/NationalDrilldownView';
-import { RecruitmentView } from './views/RecruitmentView';
-import { SecretaryDashboardView } from './views/SecretaryDashboardView';
-import { FinanceView } from './views/FinanceView';
-import { ReportsView } from './views/ReportsView';
-import { AuditLedgerView } from './views/AuditLedgerView';
-import { SettingsView } from './views/SettingsView';
-import { PublicWebsiteView } from './views/PublicWebsiteView';
-import { PlatformWorkspace } from './views/PlatformWorkspace';
+import type { ProgrammeEvent } from './types';
 import { isCloudflarePreview, isSupabaseAuthConfigured } from './lib/supabase';
+
+const Navbar = lazy(() => import('./components/layout/Navbar').then((m) => ({ default: m.Navbar })));
+const Sidebar = lazy(() => import('./components/layout/Sidebar').then((m) => ({ default: m.Sidebar })));
+const NotificationPanel = lazy(() => import('./components/communication/NotificationPanel').then((m) => ({ default: m.NotificationPanel })));
+const MessagesModal = lazy(() => import('./components/communication/MessagesModal').then((m) => ({ default: m.MessagesModal })));
+const GlobalSearchModal = lazy(() => import('./components/common/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
+const RegistrationModal = lazy(() => import('./components/modals/RegistrationModal').then((m) => ({ default: m.RegistrationModal })));
+const MemberDetailModal = lazy(() => import('./components/modals/MemberDetailModal').then((m) => ({ default: m.MemberDetailModal })));
+const ProgrammeDetailModal = lazy(() => import('./components/modals/ProgrammeDetailModal').then((m) => ({ default: m.ProgrammeDetailModal })));
+const LoginView = lazy(() => import('./views/LoginView').then((m) => ({ default: m.LoginView })));
+const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })));
+const MembersView = lazy(() => import('./views/MembersView').then((m) => ({ default: m.MembersView })));
+const ProgrammesView = lazy(() => import('./views/ProgrammesView').then((m) => ({ default: m.ProgrammesView })));
+const ApprovalCenterView = lazy(() => import('./views/ApprovalCenterView').then((m) => ({ default: m.ApprovalCenterView })));
+const VerificationCenterView = lazy(() => import('./views/VerificationCenterView').then((m) => ({ default: m.VerificationCenterView })));
+const NationalDrilldownView = lazy(() => import('./views/NationalDrilldownView').then((m) => ({ default: m.NationalDrilldownView })));
+const RecruitmentView = lazy(() => import('./views/RecruitmentView').then((m) => ({ default: m.RecruitmentView })));
+const SecretaryDashboardView = lazy(() => import('./views/SecretaryDashboardView').then((m) => ({ default: m.SecretaryDashboardView })));
+const FinanceView = lazy(() => import('./views/FinanceView').then((m) => ({ default: m.FinanceView })));
+const ReportsView = lazy(() => import('./views/ReportsView').then((m) => ({ default: m.ReportsView })));
+const AuditLedgerView = lazy(() => import('./views/AuditLedgerView').then((m) => ({ default: m.AuditLedgerView })));
+const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
+const PublicWebsiteView = lazy(() => import('./views/PublicWebsiteView').then((m) => ({ default: m.PublicWebsiteView })));
+const PlatformWorkspace = lazy(() => import('./views/PlatformWorkspace').then((m) => ({ default: m.PlatformWorkspace })));
+
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading, logout, user } = useAuth();
@@ -214,7 +214,9 @@ export default function App() {
     <AuthProvider>
       <CommunicationProvider>
         <AppProvider>
-          <MainLayout />
+          <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Loading PLU PPRMS…</main>}>
+            <MainLayout />
+          </Suspense>
         </AppProvider>
       </CommunicationProvider>
     </AuthProvider>
