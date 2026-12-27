@@ -8,7 +8,14 @@ insert into public.org_units(id,unit_type,name,code,parent_id) values
 ('20000000-0000-4000-8000-000000000004','subcounty','Kampala Central','UG-KLA-C','20000000-0000-4000-8000-000000000003'),
 ('20000000-0000-4000-8000-000000000005','parish','Central Parish','UG-KLA-C-01','20000000-0000-4000-8000-000000000004'),
 ('20000000-0000-4000-8000-000000000006','village','Civic Village','UG-KLA-C-01-01','20000000-0000-4000-8000-000000000005'),
-('20000000-0000-4000-8000-000000000007','diaspora_chapter','Diaspora Chapter','PLU-DIASPORA','20000000-0000-4000-8000-000000000001');
+('20000000-0000-4000-8000-000000000008','diaspora_continent','Europe','DIA-EUR','20000000-0000-4000-8000-000000000001'),
+('20000000-0000-4000-8000-000000000009','diaspora_country','United Kingdom','DIA-UK','20000000-0000-4000-8000-000000000008'),
+('20000000-0000-4000-8000-000000000010','diaspora_city','London','DIA-LON','20000000-0000-4000-8000-000000000009'),
+('20000000-0000-4000-8000-000000000007','diaspora_chapter','London Chapter','PLU-DIASPORA-LON','20000000-0000-4000-8000-000000000010'),
+('20000000-0000-4000-8000-000000000011','county','Kampala County','UG-KLA-COUNTY','20000000-0000-4000-8000-000000000003'),
+('20000000-0000-4000-8000-000000000012','constituency','Kampala Central Constituency','UG-KLA-CC','20000000-0000-4000-8000-000000000003'),
+('20000000-0000-4000-8000-000000000013','municipality','Kampala Municipality','UG-KLA-MUN','20000000-0000-4000-8000-000000000003'),
+('20000000-0000-4000-8000-000000000014','ward','Central Ward','UG-KLA-WARD','20000000-0000-4000-8000-000000000013');
 
 do $$
 begin
@@ -41,7 +48,7 @@ begin
   exception when check_violation then null;
   end;
 
-  if (select count(*) from public.org_units) <> 7 then
+  if (select count(*) from public.org_units) <> 14 then
     raise exception 'Invalid hierarchy attempts changed organizational data';
   end if;
 end
