@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
 type Account = { id: string; account_code: string; name: string; currency: string; account_class: string; opening_balance: number; is_active: boolean; current_balance?: number };
-type Transaction = { id: string; transaction_number: string | null; account_id: string; counter_account_id: string | null; transaction_type: string; amount: number; currency: string; description: string; reference: string | null; status: string; created_by: string; approved_by: string | null; receipt_number: string | null; rejection_reason: string | null; created_at: string };
+type Transaction = { id: string; transaction_number: string | null; account_id: string; counter_account_id: string | null; transaction_type: string; amount: number; currency: string; description: string; reference: string | null; status: string; created_by: string; approved_by: string | null; receipt_number: string | null; rejection_reason: string | null; reversal_of: string | null; created_at: string };
 const money = (amount: number, currency: string) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: currency || 'UGX', maximumFractionDigits: 0 }).format(Number(amount || 0));
 
 export const FinanceWorkspace: React.FC = () => {
@@ -33,13 +33,14 @@ export const FinanceWorkspace: React.FC = () => {
   const [reference,setReference] = useState('');
   const [statusFilter,setStatusFilter] = useState('all');
   const [reviewReasons,setReviewReasons] = useState<Record<string,string>>({});
+  const [reversalReasons,setReversalReasons] = useState<Record<string,string>>({});
 
   const load = useCallback(async () => {
     if (!supabase) { setError('Financial services are temporarily unavailable.'); setLoading(false); return; }
     setLoading(true); setError('');
     const [a,t,b] = await Promise.all([
       supabase.from('finance_accounts').select('id,account_code,name,currency,account_class,opening_balance,is_active').order('account_code'),
-      supabase.from('finance_transactions').select('id,transaction_number,account_id,counter_account_id,transaction_type,amount,currency,description,reference,status,created_by,approved_by,receipt_number,rejection_reason,created_at').order('created_at',{ascending:false}).limit(300),
+      supabase.from('finance_transactions').select('id,transaction_number,account_id,counter_account_id,transaction_type,amount,currency,description,reference,status,created_by,approved_by,receipt_number,rejection_reason,reversal_of,created_at').order('created_at',{ascending:false}).limit(300),
       supabase.from('finance_account_balances').select('id,current_balance'),
     ]);
     if (a.error || t.error || b.error) setError('Some financial records could not be loaded. Check your finance access and try again.');
@@ -141,6 +142,7 @@ export const FinanceWorkspace: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               {canReview && t.status === 'submitted' && t.created_by !== user?.id && <><input value={reviewReasons[t.id] || ''} onChange={(e) => setReviewReasons((old) => ({...old,[t.id]:e.target.value}))} placeholder="Rejection reason (if rejecting)" className="min-w-48 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"/><button type="button" disabled={busy} onClick={() => void review(t,true)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white"><CheckCircle2 size={14}/> Approve</button><button type="button" disabled={busy} onClick={() => void review(t,false)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700">Reject</button></>}
               {canSubmit && t.status === 'approved' && t.created_by !== user?.id && <button type="button" disabled={busy} onClick={() => void post(t)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white"><ShieldCheck size={14}/> Post to ledger</button>}
+              {canSubmit && t.status === 'posted' && !t.reversal_of && !transactions.some((candidate) => candidate.reversal_of === t.id) && <><input value={reversalReasons[t.id] || ''} onChange={(e) => setReversalReasons((old) => ({...old,[t.id]:e.target.value}))} placeholder="Reason for reversal" className="min-w-48 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"/><button type="button" disabled={busy} onClick={() => void reverseTransaction(t)} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800">Request reversal</button></>}
             </div>
           </article>)}</div>}
         </section>
