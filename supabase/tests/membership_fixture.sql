@@ -36,13 +36,12 @@ as $function$
     else (string_to_array(p_name,'/'))[1:array_length(string_to_array(p_name,'/'),1)-1]
   end
 $function$;
-grant usage on schema storage to authenticated,anon,service_role;
-grant select,insert,update,delete on storage.objects to authenticated;
-
 create schema if not exists private;
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin;
+grant usage on schema storage to authenticated,anon,service_role;
+grant select,insert,update,delete on storage.objects to authenticated;
 
 create or replace function auth.uid()
 returns uuid language sql stable
