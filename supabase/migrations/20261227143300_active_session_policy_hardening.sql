@@ -222,7 +222,7 @@ begin
     v_updated := regexp_replace(
       v_definition,
       E'(\n[[:space:]]*begin\n)',
-      E'\1  IF auth.uid() IS NOT NULL AND NOT private.is_active_user() THEN\n    RAISE EXCEPTION ''Account access is inactive'' USING ERRCODE = ''42501'';\n  END IF;\n',
+      E'\\1  IF auth.uid() IS NOT NULL AND NOT private.is_active_user() THEN\n    RAISE EXCEPTION ''Account access is inactive'' USING ERRCODE = ''42501'';\n  END IF;\n',
       1,
       1,
       'i'
