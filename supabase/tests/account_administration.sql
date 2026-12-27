@@ -182,7 +182,7 @@ on conflict(id) do nothing;
 insert into public.members(
   id,membership_number,person_id,owner_user_id,status,region,district
 ) values (
-  'a0000000-0000-4000-8000-000000000007','PLU-MEM-DELEGATION-TEST',
+  'b0000000-0000-4000-8000-000000000007','PLU-MEM-DELEGATION-TEST-002',
   'a0000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000007',
   'active','Delegation Test Region','Delegation Test District'
 ) on conflict(id) do nothing;
