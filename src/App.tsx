@@ -27,6 +27,7 @@ import { ReportsView } from './views/ReportsView';
 import { AuditLedgerView } from './views/AuditLedgerView';
 import { SettingsView } from './views/SettingsView';
 import { PublicWebsiteView } from './views/PublicWebsiteView';
+import { MembershipWorkspace } from './views/MembershipWorkspace';
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, isAuthLoading, logout, user } = useAuth();
@@ -44,7 +45,9 @@ const MainLayout: React.FC = () => {
   const [authServiceMessage, setAuthServiceMessage] = useState('');
 
   const isBackendAuthEnabled =
-    !import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api';
+    import.meta.env.VITE_AUTH_MODE === 'api' ||
+    !import.meta.env.VITE_SUPABASE_URL ||
+    !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
   if (isAuthLoading) {
     return (
@@ -78,9 +81,8 @@ const MainLayout: React.FC = () => {
         <section className="max-w-xl rounded-2xl border border-amber-300 bg-white p-8 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900">PLU PPRMS foundation is running</h1>
           <p className="mt-3 text-sm leading-6 text-slate-700">
-            Server-managed authentication is connected. Membership, finance, communications,
-            verification, and other operational modules are not yet connected to server APIs.
-            Do not enter real organizational records in this build.
+            Server-managed authentication is connected, but this deployment is not configured
+            for the Supabase membership workspace. Do not enter organizational records here.
           </p>
           {authServiceMessage && (
             <p role="alert" className="mt-3 text-sm text-red-700">{authServiceMessage}</p>
@@ -95,6 +97,12 @@ const MainLayout: React.FC = () => {
         </section>
       </main>
     );
+  }
+
+  // Production Supabase deployments expose only the membership module until
+  // the remaining operational modules have their own server-backed releases.
+  if (!import.meta.env.DEV) {
+    return <MembershipWorkspace />;
   }
 
   // When logged-in user requests to view the public site
@@ -116,16 +124,12 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-      {/* Top Navigation Bar */}
       <Navbar
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
         onOpenSearch={() => setIsSearchOpen(true)}
         onNavigate={(view) => setCurrentView(view)}
       />
-
-      {/* Main Body Layout */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
         <Sidebar
           currentView={currentView}
           onNavigate={(view) => setCurrentView(view)}
@@ -133,13 +137,7 @@ const MainLayout: React.FC = () => {
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
           onOpenRegisterModal={() => setIsRegisterModalOpen(true)}
         />
-
-        {/* Dynamic Content View Area */}
-        <main
-          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50 text-slate-900 ${
-            inspectedMember ? 'print:hidden' : ''
-          }`}
-        >
+        <main className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50 text-slate-900 ${inspectedMember ? 'print:hidden' : ''}`}>
           <div className="max-w-7xl mx-auto">
             {currentView === 'dashboard' && (
               <DashboardView
@@ -148,95 +146,47 @@ const MainLayout: React.FC = () => {
                 onSelectMember={(id) => setInspectedMemberId(id)}
                 onSelectApplication={(appId) => {
                   const foundApp = applications.find((a) => a.id === appId);
-                  if (foundApp) {
-                    setInspectedMemberId(foundApp.memberId);
-                  }
+                  if (foundApp) setInspectedMemberId(foundApp.memberId);
                 }}
                 onSelectProgramme={(prog) => setSelectedProgramme(prog)}
               />
             )}
-
-            {currentView === 'members' && (
-              <MembersView
-                onSelectMember={(id) => setInspectedMemberId(id)}
-                onOpenRegisterModal={() => setIsRegisterModalOpen(true)}
-              />
-            )}
-
-            {currentView === 'programmes' && (
-              <ProgrammesView
-                onSelectProgramme={(prog) => setSelectedProgramme(prog)}
-              />
-            )}
-
-            {currentView === 'approval-center' && (
-              <ApprovalCenterView
-                onSelectMember={(id) => setInspectedMemberId(id)}
-              />
-            )}
-
+            {currentView === 'members' && <MembersView onSelectMember={setInspectedMemberId} onOpenRegisterModal={() => setIsRegisterModalOpen(true)} />}
+            {currentView === 'programmes' && <ProgrammesView onSelectProgramme={setSelectedProgramme} />}
+            {currentView === 'approval-center' && <ApprovalCenterView onSelectMember={setInspectedMemberId} />}
             {currentView === 'verification' && <VerificationCenterView />}
-
             {currentView === 'national-drilldown' && <NationalDrilldownView />}
-
             {currentView === 'recruitment' && <RecruitmentView />}
-
             {currentView === 'secretary-desk' && <SecretaryDashboardView />}
-
             {currentView === 'finance' && <FinanceView />}
-
             {currentView === 'reports' && <ReportsView />}
-
             {currentView === 'audit-ledger' && <AuditLedgerView />}
-
             {currentView === 'settings' && <SettingsView />}
           </div>
         </main>
       </div>
-
-      {/* Synchronized Overlays & Modals */}
-      <NotificationPanel
-        onNavigateToApplication={(appId) => {
-          setCurrentView('approval-center');
-        }}
-      />
-
+      <NotificationPanel onNavigateToApplication={() => setCurrentView('approval-center')} />
       <MessagesModal />
-
       <GlobalSearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectMember={(id) => setInspectedMemberId(id)}
-        onSelectApplication={(appId) => {
-          setCurrentView('approval-center');
-        }}
-        onNavigate={(v) => setCurrentView(v)}
-        onSelectProgramme={(prog) => setSelectedProgramme(prog)}
+        onSelectMember={setInspectedMemberId}
+        onSelectApplication={() => setCurrentView('approval-center')}
+        onNavigate={setCurrentView}
+        onSelectProgramme={setSelectedProgramme}
       />
-
-      <RegistrationModal
-        isOpen={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSuccess={(appId) => {
-          // Modal handles success screen
-        }}
-      />
-
+      <RegistrationModal isOpen={isRegisterModalOpen} onClose={() => setIsRegisterModalOpen(false)} />
       <MemberDetailModal
         member={inspectedMember}
         isOpen={!!inspectedMember}
         onClose={() => setInspectedMemberId(null)}
-        onSelectProgramme={(prog) => setSelectedProgramme(prog)}
+        onSelectProgramme={setSelectedProgramme}
       />
-
       <ProgrammeDetailModal
         programme={selectedProgramme}
         isOpen={!!selectedProgramme}
         onClose={() => setSelectedProgramme(null)}
-        onSelectMember={(memberId) => {
-          setSelectedProgramme(null);
-          setInspectedMemberId(memberId);
-        }}
+        onSelectMember={(memberId) => { setSelectedProgramme(null); setInspectedMemberId(memberId); }}
       />
     </div>
   );
