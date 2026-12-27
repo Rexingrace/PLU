@@ -7,6 +7,8 @@ create table if not exists private.platform_privileged_principals (
   principal_type text not null check (principal_type in ('owner','creator')),
   recorded_at timestamptz not null default now()
 );
+create unique index if not exists platform_privileged_principal_type_unique
+  on private.platform_privileged_principals(principal_type);
 revoke all on private.platform_privileged_principals from public,anon,authenticated;
 grant select,insert,update,delete on private.platform_privileged_principals to service_role;
 
@@ -179,6 +181,9 @@ begin
     where p.id=(select auth.uid()) and p.role in ('district','administrator','secretary','leadership','super_administrator')
   ) then
     raise exception 'You are not authorized to view member locations' using errcode='42501';
+  end if;
+  if (select count(distinct principal_type) from private.platform_privileged_principals)<>2 then
+    raise exception 'Location oversight is locked until the platform owner and creator are registered as protected accounts' using errcode='55000';
   end if;
   for r in
     select p.id,p.display_name,s.precision_level,s.latitude,s.longitude,s.accuracy_m,s.captured_at,s.expires_at
