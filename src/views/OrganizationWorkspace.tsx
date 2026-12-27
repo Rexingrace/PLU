@@ -67,7 +67,9 @@ const UNIT_ORDER: UnitType[] = [
 
 export const OrganizationWorkspace: React.FC = () => {
   const { user } = useAuth();
-  const canManage = (user?.role === 'Admin' || user?.role === 'Super Admin') && import.meta.env.VITE_ENABLE_ORG_MANAGEMENT === 'true';
+  const canManageAll = (user?.role === 'Admin' || user?.role === 'Super Admin') && import.meta.env.VITE_ENABLE_ORG_MANAGEMENT === 'true';
+  const canManageLocal = user?.role === 'District Officer' && Boolean(user.scopeId) && import.meta.env.VITE_ENABLE_ORG_MANAGEMENT === 'true';
+  const canManage = canManageAll || canManageLocal;
   const [units, setUnits] = useState<OrgUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -109,15 +111,27 @@ export const OrganizationWorkspace: React.FC = () => {
   }, [loadUnits]);
 
   const byId = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
+  const scopedUnitIds = useMemo(() => {
+    if (!canManageLocal || !user?.scopeId) return new Set<string>();
+    const root = units.find((unit) => unit.id === user.scopeId || unit.code === user.scopeId || unit.name === user.scopeId);
+    if (!root) return new Set<string>();
+    const ids = new Set<string>([root.id]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const unit of units) if (unit.parent_id && ids.has(unit.parent_id) && !ids.has(unit.id)) { ids.add(unit.id); changed = true; }
+    }
+    return ids;
+  }, [units, canManageLocal, user?.scopeId]);
   const parentOptions = useMemo(() => {
     const expected = PARENT_TYPES[unitType];
     if (!expected) return [];
-    return units.filter((unit) => expected.includes(unit.unit_type) && unit.is_active);
-  }, [units, unitType]);
+    return units.filter((unit) => expected.includes(unit.unit_type) && unit.is_active && (!canManageLocal || scopedUnitIds.has(unit.id)));
+  }, [units, unitType, canManageLocal, scopedUnitIds]);
 
   const resetForm = () => {
     setEditingId(null);
-    setUnitType('national');
+    setUnitType(canManageLocal ? 'subcounty' : 'national');
     setName('');
     setCode('');
     setParentId('');
@@ -158,9 +172,13 @@ export const OrganizationWorkspace: React.FC = () => {
       parent_id: unitType === 'national' ? null : parentId,
       country_code: countryCode.trim().toUpperCase() || 'UG',
     };
-    const result = editingId
-      ? await supabase.from('org_units').update(payload).eq('id', editingId).select('id').single()
-      : await supabase.from('org_units').insert(payload).select('id').single();
+    const result = canManageLocal
+      ? editingId
+        ? await supabase.rpc('admin_update_scoped_org_unit', { p_unit_id: editingId, p_name: payload.name, p_code: payload.code, p_is_active: units.find((unit) => unit.id === editingId)?.is_active ?? true })
+        : await supabase.rpc('admin_create_scoped_org_unit', { p_unit_type: payload.unit_type, p_name: payload.name, p_code: payload.code, p_parent_id: parentId, p_country_code: payload.country_code })
+      : editingId
+        ? await supabase.from('org_units').update(payload).eq('id', editingId).select('id').single()
+        : await supabase.from('org_units').insert(payload).select('id').single();
     if (result.error) {
       setError('The organizational change could not be saved. Check the selected parent and unit details.');
     } else {
@@ -176,10 +194,9 @@ export const OrganizationWorkspace: React.FC = () => {
     setSaving(true);
     setError('');
     setNotice('');
-    const { error: updateError } = await supabase
-      .from('org_units')
-      .update({ is_active: !unit.is_active })
-      .eq('id', unit.id);
+    const { error: updateError } = canManageLocal
+      ? (await supabase.rpc('admin_update_scoped_org_unit', { p_unit_id: unit.id, p_name: unit.name, p_code: unit.code, p_is_active: !unit.is_active })).error
+      : (await supabase.from('org_units').update({ is_active: !unit.is_active }).eq('id', unit.id)).error;
     if (updateError) {
       setError('The unit status could not be changed. Check its active child units and try again.');
     } else {
@@ -242,7 +259,7 @@ export const OrganizationWorkspace: React.FC = () => {
             <button type="button" onClick={() => void loadUnits()} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-100 disabled:opacity-50">
               <RefreshCw size={16} /> Refresh
             </button>
-            {canManage && <button type="button" onClick={() => { resetForm(); setShowForm(true); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+            {canManage && <button type="button" onClick={() => { resetForm(); setUnitType(canManageLocal ? 'subcounty' : 'national'); setShowForm(true); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">
               <Plus size={16} /> Add unit
             </button>}
           </div>
@@ -272,7 +289,7 @@ export const OrganizationWorkspace: React.FC = () => {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <label className="space-y-1 text-sm font-medium">Unit type
                 <select value={unitType} onChange={(event) => { setUnitType(event.target.value as UnitType); setParentId(''); }} disabled={Boolean(editingId)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-                  {UNIT_ORDER.map((type) => <option key={type} value={type}>{UNIT_LABELS[type]}</option>)}
+                  {UNIT_ORDER.filter((type) => !canManageLocal || ['county','constituency','subcounty','municipality','parish','ward','village'].includes(type)).map((type) => <option key={type} value={type}>{UNIT_LABELS[type]}</option>)}
                 </select>
               </label>
               <label className="space-y-1 text-sm font-medium">Name
@@ -323,7 +340,7 @@ export const OrganizationWorkspace: React.FC = () => {
                     <td className="px-4 py-3 font-mono text-xs">{unit.code || '—'}</td>
                     <td className="px-4 py-3 text-xs">{unit.country_code || '—'}</td>
                     <td className="px-4 py-3"><span className={unit.is_active ? 'rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600'}>{unit.is_active ? 'Active' : 'Inactive'}</span></td>
-                    {canManage && <td className="px-4 py-3"><div className="flex gap-2">
+                    {(canManageAll || (canManageLocal && scopedUnitIds.has(unit.id) && !['national','region','district'].includes(unit.unit_type))) && <td className="px-4 py-3"><div className="flex gap-2">
                       <button type="button" onClick={() => startEdit(unit)} className="rounded-md border border-slate-300 p-2 hover:bg-slate-100" title="Edit unit"><Edit3 size={14} /></button>
                       <button type="button" disabled={saving} onClick={() => void toggleActive(unit)} className="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-50">{unit.is_active ? 'Deactivate' : 'Activate'}</button>
                     </div></td>}
@@ -335,7 +352,8 @@ export const OrganizationWorkspace: React.FC = () => {
           )}
         </section>
 
-        {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an administrator.</p>}
+        {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an authorized administrator.</p>}
+        {canManageLocal && <p className="text-xs text-slate-500">Local administration is restricted to child units inside your assigned district. District, regional and national structures cannot be changed here.</p>}
         <p className="text-xs text-slate-500">Uganda and diaspora structures are managed independently. Database rules validate each parent-child relationship, prevent hierarchy cycles and preserve active descendants. Historical transfers and appointments are maintained separately from a person's canonical identity.</p>
         </>}
       </div>
