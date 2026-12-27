@@ -66,6 +66,8 @@ jobs:
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143234_account_administration_and_access.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143901_active_session_policy_hardening.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227170000_scoped_delegated_administration.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227180000_local_administration_and_hierarchy_expansion.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227183000_consent_based_scoped_location_sharing.sql
       - name: Run organization hierarchy integrity tests
         env:
           PGPASSWORD: postgres
@@ -102,3 +104,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/communications_workflow.sql
+      - name: Run consent-based location sharing tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/location_sharing.sql
