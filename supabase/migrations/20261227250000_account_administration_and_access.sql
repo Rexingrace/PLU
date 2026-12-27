@@ -90,6 +90,30 @@ as $function$
   )
 $function$;
 
+create or replace function private.jwt_role()
+returns text
+language sql
+stable
+set search_path = ''
+as $function$
+  select p.role from public.user_profiles p
+  where p.id=(select auth.uid()) and p.is_active is true
+$function$;
+
+create or replace function private.has_role(allowed text[])
+returns boolean
+language sql
+stable
+set search_path = ''
+as $function$
+  select coalesce(private.jwt_role()=any(allowed) or private.jwt_role()='super_administrator',false)
+$function$;
+
+revoke all on function private.jwt_role() from public,anon;
+revoke all on function private.has_role(text[]) from public,anon;
+grant execute on function private.jwt_role() to authenticated,service_role;
+grant execute on function private.has_role(text[]) to authenticated,service_role;
+
 create or replace function private.can_manage_user_accounts()
 returns boolean
 language sql
