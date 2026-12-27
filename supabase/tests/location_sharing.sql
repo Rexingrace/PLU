@@ -9,6 +9,9 @@ select public.set_my_location_sharing(
 );
 
 reset role;
+insert into private.platform_privileged_principals(user_id,principal_type) values
+('10000000-0000-4000-8000-000000000004','owner'),
+('10000000-0000-4000-8000-000000000008','creator');
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
 do $district_view$
@@ -25,9 +28,9 @@ end
 $district_view$;
 
 reset role;
+delete from private.platform_privileged_principals where user_id='10000000-0000-4000-8000-000000000008';
 insert into private.platform_privileged_principals(user_id,principal_type)
-values('10000000-0000-4000-8000-000000000007','creator')
-on conflict(user_id) do update set principal_type='creator';
+values('10000000-0000-4000-8000-000000000007','creator');
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
