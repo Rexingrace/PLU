@@ -1,4 +1,4 @@
-drop function if exists public.submit_membership_application(text,text,text,text,text,date,text,text,text,text,text,text);
+drop function if exists public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text);
 create function public.submit_membership_application(
   p_full_name text,
   p_nin text,
@@ -157,8 +157,8 @@ end;
 $function$;
 
 revoke all on function public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text) from public;
-revoke all on function public.submit_membership_application(text,text,text,text,text,date,text,text,text,text,text,text) from anon;
-grant execute on function public.submit_membership_application(text,text,text,text,text,date,text,text,text,text,text,text) to authenticated;
+revoke all on function public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text) from anon;
+grant execute on function public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text) to authenticated;
 
 comment on function public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text)
 is 'Creates membership applications using a server-side HMAC fingerprint from a Vault secret; raw NIN is not stored.';
