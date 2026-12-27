@@ -120,3 +120,81 @@ missing; Not implemented = no adequate implementation is present.
 The authentication API is an initial infrastructure milestone, not a
 production-ready PPRMS. Business records and workflows remain local-only in
 development and are not exposed in the authenticated production shell.
+
+
+---
+
+## Authoritative blueprint reconciliation — 55-page PLU specification
+
+The 71-item rebuild register above is retained. This appendix maps the original
+55-page blueprint and the user's later explicit decisions into the release
+baseline. The original blueprint is the business authority; the later
+requirements refine its UI and delivery expectations.
+
+| Blueprint area | Required capabilities | Current delivery state |
+|---|---|---|
+| Public website | Home, Events, News, About, public documents, Contact; public information separated from protected portal | Partial |
+| Identity and accounts | Secure login/logout, recovery, MFA options, session/device controls, throttling, authentication audit | Partial |
+| Canonical identity | Immutable PLU Person ID; one person across applications, assignments and membership history | Partial |
+| Membership categories | General, student, diaspora, mobilizer, officer and configurable categories; distinct from residence, role and voting eligibility | Not accepted |
+| Registration | Mobilizer intake; personal/contact, identity, photo, evidence, geography, category, recruiter, consent, drafts and submission | Partial |
+| Identity handling | NIN format validation and keyed duplicate fingerprint; official verification remains provider-dependent | Partial |
+| Duplicate resolution | Exact and possible matches; compare, confirm distinct, link, merge, retire duplicate, preserve references and audit | Partial |
+| Approval | Reviewer assignment, verification, approve/reject/return, reasons, timestamps, self-approval denial and status history | Partial |
+| Member profile | Basic information, membership, geography, diaspora, documents, applications, roles, recruitment and status history with field-level privacy | Not accepted |
+| Uganda geography | Country, region, district, county/constituency where applicable, subcounty/division, municipality, parish/ward, village/cell; configurable changes and GIS-ready boundaries | In development |
+| Diaspora geography | Continent, country, state/province, city, chapter; independent of Uganda association and residence | In development |
+| Student membership | Institution, campus, faculty/programme, student status and expected completion year; voting eligibility kept separate | Not accepted |
+| RBAC and scope | Role + granular permissions + geographic scope + organizational position + data sensitivity; backend enforcement | Partial |
+| Dynamic workspaces | Member, mobilizer, district/local officer, secretary, finance, administrator and leadership-specific landing pages | Not accepted |
+| Search and disclosure | Permission-filtered search; ordinary members see basic directory data only; restricted documents, contacts, finance and notes | Not accepted |
+| Recruitment | Campaigns, strategies, activity categories, locations, recruiters, attendance, applications and confirmed outcomes kept distinct | Not accepted |
+| Mobilizer offline | Secure local drafts, temporary IDs, queue, idempotent sync, duplicate recheck, conflict resolution, timestamps and device clearing | Not accepted |
+| Analytics | National-to-village drilldown; diaspora and student stats; submitted/pending/approved counts; trends, conversion and processing time | Not accepted |
+| Secretariat | National statistics, recruitment, coverage, vacancies, meetings, minutes, reports, documents and archive | Not accepted |
+| Organization | Units, officers, members, vacancies, committees, roles, applications, appointments, tenure and history | Partial |
+| Events and programmes | National/local/diaspora events, meetings, conferences, training, attendance, documents, budgets, milestones, deliverables and outcomes | Not accepted |
+| Communications | Full-window Messages Center with Inbox, Sent, Memos, Contacts; reply/forward/attachments, scoped recipients, delivery/read state | Partial |
+| Notifications | Independent notification center, unread counts, categories, priorities, history, mark read, permission-aware delivery | Partial |
+| Finance | Accounts, budgets, dues, income, expenses, approvals, receipts, reconciliation, reporting and separation of duties | Not accepted |
+| Documents | Private photo/document storage, validation, malware scanning, versioning, classification, reviewer workflow and short-lived links | Partial |
+| Reporting | Membership, recruitment, district, approval, duplicate, credential, event, finance, appointment and audit reports; PDF/CSV/XLSX exports | Not accepted |
+| Realtime | Permission-filtered event bus and dashboard updates; no broad personal-data broadcasts | Not accepted |
+| Integrity | Append-only audit events, hash-chained statistical events, snapshots, reproducible reports and export auditing | Partial |
+| Security and DLP | Least privilege, MFA, encryption, session controls, rate limits, bulk-export detection, monitoring, retention and recovery | Partial |
+| Backups | Encrypted backups, point-in-time recovery, integrity checks and tested disaster recovery | Not accepted |
+| AI assistance | Configurable, privacy-aware report/document/statistics assistance; no autonomous approvals, identity verification or finance posting | Not started |
+| Future voting | Separate logical product and future phase; excluded from PPRMS release | Excluded |
+
+## Latest user-approved experience requirements
+
+- Preserve PLU's established navy, corporate blue and gold identity, with vivid
+  but restrained accents, accessible contrast and polished enterprise layout.
+- Follow the operating system's light/dark appearance preference automatically.
+- Keep the interface intuitive and role-specific; show only tools and records
+  the signed-in user is authorized to use.
+- Do not show backend vendor names, database project details, service keys,
+  raw technical errors, or irrelevant authentication explanations to users.
+  Backend implementation remains behind the application boundary.
+- The sign-in screen should be concise: no provider banners, no unnecessary
+  verification-email messaging, and no internal configuration explanations.
+- Preserve the complete organizational hierarchy and its prior decisions,
+  including Uganda's configurable local levels and a separate diaspora tree.
+- Do not use placeholder screens or pretend an unfinished workflow works.
+  A module is enabled only after the actual server workflow and security tests
+  are accepted.
+
+## Additional implementation work on the current branch
+
+- Added system-preference-driven light/dark design tokens while retaining PLU
+  brand colours.
+- Simplified sign-in copy and replaced raw authentication/provider errors with
+  user-safe messages.
+- Expanded the organizational hierarchy model for county, constituency,
+  municipality, ward and the diaspora continent/country/region/city/chapter
+  chain; added server trigger validation and profile scope values.
+- Added hierarchy summary cards, search, parent selection and country display.
+- Added disposable database tests for the expanded geographic relationships.
+
+These changes are in development and must pass the current CI and hosted
+schema-parity checks. They have not been applied to the production database.
