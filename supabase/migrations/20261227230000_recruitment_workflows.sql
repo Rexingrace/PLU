@@ -100,10 +100,13 @@ using (
   (unit_id is not null and private.can_access_org_unit(unit_id))
   or (unit_id is null and exists(select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary','leadership')))
 );
-create policy "strategies managed within assigned scope"
-on public.recruitment_strategies for all to authenticated
-using (unit_id is not null and private.can_manage_recruitment_unit(unit_id))
+create policy "strategies created within assigned scope"
+on public.recruitment_strategies for insert to authenticated
 with check (unit_id is not null and private.can_manage_recruitment_unit(unit_id) and created_by=(select auth.uid()));
+create policy "strategies updated within assigned scope"
+on public.recruitment_strategies for update to authenticated
+using (unit_id is not null and private.can_manage_recruitment_unit(unit_id))
+with check (unit_id is not null and private.can_manage_recruitment_unit(unit_id));
 
 drop policy if exists "activities managed by field staff" on public.recruitment_activities;
 drop policy if exists "activities read by staff" on public.recruitment_activities;
@@ -170,14 +173,16 @@ grant select (
   id,request_id,recruiter_user_id,unit_id,campaign_id,full_name,phone,email,consent_given,
   consent_at,status,duplicate_of,membership_application_id,lead_source,created_at,updated_at
 ) on public.recruitment_leads to authenticated;
+revoke all on public.recruitment_strategies from authenticated;
 grant select,insert,update on public.recruitment_strategies to authenticated;
+revoke all on public.recruitment_activities from authenticated;
 grant select on public.recruitment_activities to authenticated;
-grant insert,update (
-  strategy_id,title,description,activity_type,status,region,district,location,
-  scheduled_at,completed_at,created_by,updated_at,unit_id,recruiter_user_id
-) on public.recruitment_activities to authenticated;
+grant insert (strategy_id,title,description,activity_type,status,region,district,location,scheduled_at,completed_at,created_by,unit_id,recruiter_user_id) on public.recruitment_activities to authenticated;
+grant update (strategy_id,title,description,activity_type,status,region,district,location,scheduled_at,completed_at,updated_at) on public.recruitment_activities to authenticated;
 revoke all on public.recruitment_activity_attendance from authenticated;
-grant select,insert,update on public.recruitment_activity_attendance to authenticated;
+grant select on public.recruitment_activity_attendance to authenticated;
+grant insert (activity_id,member_id,lead_id,attendance_status,recorded_by) on public.recruitment_activity_attendance to authenticated;
+grant update (attendance_status) on public.recruitment_activity_attendance to authenticated;
 
 create or replace function public.submit_recruitment_lead(
   p_full_name text,
@@ -219,7 +224,158 @@ begin
     raise exception 'Enter valid lead details in your assigned organizational scope' using errcode='22023';
   end if;
   v_phone:=regexp_replace(trim(p_phone),'[^0-9+]','','g');
-  if length(v_phone) not between 8 and 16 then
+  if v_phone !~ '^\\+?[0-9]{7,15}
+    raise exception 'Enter a valid contact number' using errcode='22023';
+  end if;
+  if p_email is not null and length(trim(p_email))>254 then
+    raise exception 'Email address is too long' using errcode='22023';
+  end if;
+  if p_campaign_id is not null and not exists (
+    select 1 from public.recruitment_strategies s
+    where s.id=p_campaign_id and (s.unit_id=p_unit_id or s.unit_id is null)
+  ) then
+    raise exception 'Campaign does not belong to the selected organizational scope' using errcode='23503';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_user_id::text||p_request_id::text,0));
+  select l.id into v_lead_id from public.recruitment_leads l
+  where l.recruiter_user_id=v_user_id and l.request_id=p_request_id;
+  if v_lead_id is not null then
+    return query select v_lead_id,(select l.status from public.recruitment_leads l where l.id=v_lead_id),
+      (select l.duplicate_of from public.recruitment_leads l where l.id=v_lead_id);
+    return;
+  end if;
+
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name='plu_nin_hmac_key';
+  if v_secret is null or length(v_secret)<32 then
+    raise exception 'Recruitment privacy key is not configured' using errcode='55000';
+  end if;
+  v_fingerprint:=extensions.hmac(
+    convert_to('plu-recruitment-phone-v1:'||v_phone,'UTF8'),
+    convert_to(v_secret,'UTF8'),'sha256'
+  );
+
+  select l.id into v_existing_id from public.recruitment_leads l
+  where l.phone_fingerprint=v_fingerprint and l.status<>'invalid'
+  order by l.created_at desc limit 1;
+  v_status:=case when v_existing_id is null then 'new' else 'duplicate_review' end;
+
+  insert into public.recruitment_leads(
+    request_id,recruiter_user_id,unit_id,campaign_id,full_name,phone,email,
+    phone_fingerprint,consent_given,consent_at,status,duplicate_of,lead_source
+  ) values (
+    p_request_id,v_user_id,p_unit_id,p_campaign_id,trim(p_full_name),v_phone,
+    nullif(trim(coalesce(p_email,'')),''),v_fingerprint,true,now(),v_status,v_existing_id,
+    left(nullif(trim(coalesce(p_lead_source,'')),''),80)
+  ) returning id into v_lead_id;
+
+  insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
+  values(v_user_id,'recruitment.lead.submitted','recruitment_lead',v_lead_id,
+    jsonb_build_object('unit_id',p_unit_id,'status',v_status,'duplicate_of',v_existing_id));
+  return query select v_lead_id,v_status,v_existing_id;
+end;
+$function$;
+
+create or replace function public.update_recruitment_lead_status(
+  p_lead_id uuid,
+  p_status text,
+  p_note text default null
+)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_lead public.recruitment_leads%rowtype;
+begin
+  if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
+  if coalesce(p_status,'') not in ('contacted','application_started','not_interested','invalid') then
+    raise exception 'Invalid recruitment lead status' using errcode='22023';
+  end if;
+  select * into v_lead from public.recruitment_leads where id=p_lead_id for update;
+  if not found then raise exception 'Recruitment lead not found' using errcode='P0002'; end if;
+  if v_lead.recruiter_user_id<>v_user_id and not private.can_manage_recruitment_unit(v_lead.unit_id) then
+    raise exception 'Lead is outside your assigned scope' using errcode='42501';
+  end if;
+  if v_lead.status in ('duplicate_review') and p_status<>'invalid' then
+    raise exception 'Possible duplicates must be resolved before continuing' using errcode='23514';
+  end if;
+  update public.recruitment_leads set status=p_status,updated_at=now()
+  where id=p_lead_id;
+  insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
+  values(v_user_id,'recruitment.lead.status_changed','recruitment_lead',p_lead_id,
+    jsonb_build_object('status',p_status,'note',left(nullif(trim(coalesce(p_note,'')),''),500)));
+  return p_status;
+end;
+$function$;
+
+create or replace function private.recount_recruitment_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_activity_id uuid;
+begin
+  v_activity_id:=case when tg_op='DELETE' then old.activity_id else new.activity_id end;
+  update public.recruitment_activities a
+  set participant_count=(
+    select count(*)::integer from public.recruitment_activity_attendance r
+    where r.activity_id=v_activity_id and r.attendance_status in ('present','late')
+  ),updated_at=now()
+  where a.id=v_activity_id;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.recount_recruitment_activity() from public,anon,authenticated;
+drop trigger if exists recruitment_attendance_recount on public.recruitment_activity_attendance;
+create trigger recruitment_attendance_recount
+after insert or update or delete on public.recruitment_activity_attendance
+for each row execute function private.recount_recruitment_activity();
+
+create or replace function private.audit_recruitment_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_id uuid; v_unit_id uuid;
+begin
+  v_id:=case when tg_op='DELETE' then old.id else new.id end;
+  if tg_table_name='recruitment_activity_attendance' then
+    select a.unit_id into v_unit_id from public.recruitment_activities a
+    where a.id=case when tg_op='DELETE' then old.activity_id else new.activity_id end;
+  else
+    v_unit_id:=case when tg_op='DELETE' then old.unit_id else new.unit_id end;
+  end if;
+  insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
+  values((select auth.uid()),'recruitment.'||lower(tg_table_name)||'.'||lower(tg_op),tg_table_name,v_id,
+    jsonb_build_object('unit_id',v_unit_id,'status',case when tg_op='DELETE' then null else to_jsonb(new)->>'status' end));
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.audit_recruitment_change() from public,anon,authenticated;
+drop trigger if exists audit_recruitment_strategy_change on public.recruitment_strategies;
+create trigger audit_recruitment_strategy_change after insert or update or delete on public.recruitment_strategies
+for each row execute function private.audit_recruitment_change();
+drop trigger if exists audit_recruitment_activity_change on public.recruitment_activities;
+create trigger audit_recruitment_activity_change after insert or update or delete on public.recruitment_activities
+for each row execute function private.audit_recruitment_change();
+drop trigger if exists audit_recruitment_attendance_change on public.recruitment_activity_attendance;
+create trigger audit_recruitment_attendance_change after insert or update or delete on public.recruitment_activity_attendance
+for each row execute function private.audit_recruitment_change();
+
+revoke all on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) from public,anon;
+revoke all on function public.update_recruitment_lead_status(uuid,text,text) from public,anon;
+grant execute on function public.submit_recruitment_lead(text,text,text,uuid,uuid,boolean,text,uuid) to authenticated;
+grant execute on function public.update_recruitment_lead_status(uuid,text,text) to authenticated;
+ then
     raise exception 'Enter a valid contact number' using errcode='22023';
   end if;
   if p_email is not null and length(trim(p_email))>254 then
