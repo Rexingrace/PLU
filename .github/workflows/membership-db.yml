@@ -108,3 +108,5 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/location_sharing.sql
+
+# Expanded local-administration and consent-based location checks are part of the production-readiness gate.
