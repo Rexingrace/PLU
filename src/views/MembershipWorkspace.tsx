@@ -44,7 +44,7 @@ export const MembershipWorkspace: React.FC = () => {
 
   const refresh = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured for this deployment.');
+      setError('Membership services are temporarily unavailable.');
       setLoading(false);
       return;
     }
@@ -58,7 +58,7 @@ export const MembershipWorkspace: React.FC = () => {
       .select(select)
       .order('created_at', { ascending: false })
       .limit(100);
-    if (queryError) setError(queryError.message);
+    if (queryError) setError('We could not load membership records. Please try again.');
     else setRows((data || []) as unknown as ApplicationRow[]);
     setLoading(false);
   }, [canReview]);
