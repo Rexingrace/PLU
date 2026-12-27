@@ -55,6 +55,8 @@ create table public.user_profiles (
   id uuid primary key,
   email text,
   display_name text not null default '',
+  phone text,
+  avatar_path text,
   role text not null default 'member',
   scope_type text,
   scope_id text,
