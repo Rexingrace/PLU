@@ -58,7 +58,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
 
     const result = await login(username, password, rememberMe);
     if (!result.success) {
-      setErrorMessage(result.error || 'Invalid credentials.');
+      setErrorMessage('Unable to sign in. Check your details and try again.');
     }
     setIsLoading(false);
   };
@@ -68,12 +68,12 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     setErrorMessage('');
     setResetMessage('');
     if (!supabase || !SUPABASE_AUTH_CONFIGURED) {
-      setErrorMessage('Password recovery is not configured. Contact the system administrator.');
+      setErrorMessage('Password recovery is currently unavailable. Please contact your PLU administrator.');
       return;
     }
     const email = username.trim().toLowerCase();
     if (!email.includes('@')) {
-      setErrorMessage('Enter the official email address for your PLU account.');
+      setErrorMessage('Enter a valid email address.');
       return;
     }
     setIsLoading(true);
@@ -85,7 +85,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: authRedirectUrl,
     });
-    if (error) setErrorMessage(error.message);
+    if (error) setErrorMessage('We could not process that request. Please try again later.');
     else setResetMessage('If this email belongs to a PLU account, a password-reset link has been sent. Check your inbox and spam folder.');
     setIsLoading(false);
   };
@@ -95,7 +95,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     setErrorMessage('');
     setResetMessage('');
     if (!supabase) {
-      setErrorMessage('Supabase is not configured.');
+      setErrorMessage('Password update is unavailable. Please request a new recovery link.');
       return;
     }
     if (newPassword.length < 8) {
@@ -109,7 +109,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
     setIsLoading(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage('We could not update your password. Please try again.');
       setIsLoading(false);
       return;
     }
@@ -130,13 +130,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-950 flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+    <div className="plu-login min-h-screen w-full flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
       {/* Background Patriotic Glow */}
       <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-blue-900/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Card */}
-      <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 space-y-5">
+      <div className="plu-login-card w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 space-y-5">
         {/* Back to Public link */}
         {onBackToPublic && (
           <button
@@ -176,17 +176,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
           </div>
         )}
 
-        {(!import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api') && (
-          <div className="p-3 bg-blue-950/60 border border-blue-800 rounded-xl text-xs text-blue-200" role="status">
-            Sign-in is handled by Supabase Auth. Use the official email address assigned to your PLU account.
-          </div>
-        )}
-
         {/* Login Form */}
         <form onSubmit={recoveryMode ? handlePasswordUpdate : resetMode ? handleResetRequest : handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-bold mb-1">
-              {SUPABASE_AUTH_CONFIGURED ? 'Official PLU Email' : 'Cadre Username or Official Email'}
+              Email or username
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
@@ -194,10 +188,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
                 type="text"
                 required
                 autoComplete={SUPABASE_AUTH_CONFIGURED ? 'email' : 'username'}
-                placeholder={SUPABASE_AUTH_CONFIGURED ? 'name@example.org' : 'Enter your username'}
+                placeholder="Enter your email or username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                className="plu-login-input w-full pl-9 pr-3 py-2 rounded-xl focus:outline-none"
               />
             </div>
           </div>
@@ -206,7 +200,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
             <>
               <div>
                 <label className="block text-slate-300 font-bold mb-1">New password</label>
-                <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono" />
+                <input type="password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" className="plu-login-input w-full px-3 py-2 rounded-xl focus:outline-none font-mono" />
               </div>
               <div>
                 <label className="block text-slate-300 font-bold mb-1">Confirm new password</label>
@@ -218,7 +212,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
               <label className="block text-slate-300 font-bold mb-1">Password</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                <input type={showPassword ? 'text' : 'password'} required autoComplete="current-password" placeholder="Enter password..." value={password} onChange={(e) => setPassword(e.target.value)} className="w-full pl-9 pr-10 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono" />
+                <input type={showPassword ? 'text' : 'password'} required autoComplete="current-password" placeholder="Enter password..." value={password} onChange={(e) => setPassword(e.target.value)} className="plu-login-input w-full pl-9 pr-10 py-2 rounded-xl focus:outline-none font-mono" />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-2.5 text-slate-400 hover:text-white">
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
