@@ -224,6 +224,12 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+end
+$delegation$;
+reset role;
+
+do $delegation_audit$
+begin
   if not exists(
     select 1 from public.audit_events
     where action='administration.scoped_mobilizer_assigned'
@@ -232,5 +238,4 @@ begin
     raise exception 'Scoped mobilizer appointment was not audited';
   end if;
 end
-$delegation$;
-reset role;
+$delegation_audit$;
