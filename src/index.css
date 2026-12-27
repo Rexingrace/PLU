@@ -1,4 +1,53 @@
-@import "tailwindcss";
+@import "tailwindcss";\n
+/* PLU system appearance: follows the user's operating-system preference. */
+:root {
+  color-scheme: light;
+  --plu-page: #f4f7fb;
+  --plu-panel: #ffffff;
+  --plu-panel-muted: #edf3fa;
+  --plu-text: #172b4d;
+  --plu-muted: #64748b;
+  --plu-border: #dce5ef;
+  --plu-navy: #102a43;
+  --plu-blue: #1769aa;
+  --plu-gold: #d4a017;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plu-page: #0b1220;
+    --plu-panel: #111d30;
+    --plu-panel-muted: #17263d;
+    --plu-text: #edf4ff;
+    --plu-muted: #a8b8ce;
+    --plu-border: #2b3c55;
+    --plu-navy: #071a2c;
+    --plu-blue: #3b91dc;
+    --plu-gold: #e6bd52;
+  }
+  body { background: var(--plu-page); color: var(--plu-text); }
+  .bg-slate-50, .bg-slate-100 { background-color: var(--plu-page) !important; }
+  .bg-white { background-color: var(--plu-panel) !important; }
+  .text-slate-900, .text-slate-800, .text-slate-700 { color: var(--plu-text) !important; }
+  .text-slate-600, .text-slate-500, .text-slate-400 { color: var(--plu-muted) !important; }
+  .border-slate-100, .border-slate-200, .border-slate-300 { border-color: var(--plu-border) !important; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+    color: var(--plu-text);
+    background-color: var(--plu-panel);
+    border-color: var(--plu-border);
+  }
+  input::placeholder, textarea::placeholder { color: var(--plu-muted); }
+  .plu-login { background: radial-gradient(ellipse at 15% 10%, rgba(23,105,170,.24), transparent 42%), radial-gradient(ellipse at 90% 90%, rgba(212,160,23,.12), transparent 40%), var(--plu-page); }
+  .plu-login-card { background: rgba(17,29,48,.94); border: 1px solid var(--plu-border); }
+  .plu-login-input { color: var(--plu-text); background: #0b1627; border: 1px solid var(--plu-border); }
+}
+@media (prefers-color-scheme: light) {
+  .plu-login { background: radial-gradient(ellipse at 15% 10%, rgba(23,105,170,.12), transparent 42%), radial-gradient(ellipse at 90% 90%, rgba(212,160,23,.10), transparent 40%), var(--plu-page); }
+  .plu-login-card { background: rgba(255,255,255,.96); border: 1px solid var(--plu-border); }
+  .plu-login-card h1 { color: var(--plu-navy) !important; }
+  .plu-login-input { color: var(--plu-text); background: #fff; border: 1px solid var(--plu-border); }
+}
+
 
 @layer base {
   * {
