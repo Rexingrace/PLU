@@ -94,6 +94,30 @@ export const ReportsWorkspace:React.FC=()=>{
     setBusy(false);
   };
 
+  const exportRecruitment=async()=>{
+    if(!supabase||!canExport)return;
+    setBusy(true);setError('');
+    let query=supabase.from('recruitment_leads').select('full_name,phone,email,status,lead_source,created_at').order('created_at',{ascending:false});
+    if(fromDate)query=query.gte('created_at',fromDate);
+    if(toDate)query=query.lte('created_at',toDate+'T23:59:59');
+    const {data,error:e}=await query.limit(5000);
+    if(e)setError('The recruitment report could not be exported.');
+    else downloadCsv('plu-recruitment-report.csv',[['Full name','Phone','Email','Status','Source','Created'],...(data??[]).map((r)=>[r.full_name,r.phone,r.email,r.status,r.lead_source,r.created_at])]);
+    setBusy(false);
+  };
+
+  const exportProgrammes=async()=>{
+    if(!supabase||!canExport)return;
+    setBusy(true);setError('');
+    let query=supabase.from('programme_events').select('title,event_type,status,starts_at,ends_at,venue,publication_status,registration_open').order('starts_at',{ascending:false});
+    if(fromDate)query=query.gte('starts_at',fromDate);
+    if(toDate)query=query.lte('starts_at',toDate+'T23:59:59');
+    const {data,error:e}=await query.limit(5000);
+    if(e)setError('The programmes and events report could not be exported.');
+    else downloadCsv('plu-programmes-report.csv',[['Title','Event type','Status','Starts','Ends','Venue','Publication','Registration open'],...(data??[]).map((r)=>[r.title,r.event_type,r.status,r.starts_at,r.ends_at,r.venue,r.publication_status,r.registration_open])]);
+    setBusy(false);
+  };
+
   const currency=(value:number)=>new Intl.NumberFormat('en-UG',{style:'currency',currency:'UGX',maximumFractionDigits:0}).format(value);
 
   return(
@@ -115,7 +139,7 @@ export const ReportsWorkspace:React.FC=()=>{
             <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Upcoming events · visible scope</p><p className="mt-1 text-2xl font-bold">{upcomingEvents}</p></article>
             <article className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Overdue milestones · visible scope</p><p className="mt-1 text-2xl font-bold text-amber-700">{overdueMilestones}</p></article>
           </section>
-          {canExport&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Export reports</h2><p className="mt-1 text-xs text-slate-500">Exports include only records returned by your access permissions. Sensitive identity numbers are never included. Dashboard finance totals use the latest 1,000 visible transactions.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-medium">From date<input type="date" value={fromDate} onChange={(e)=>setFromDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label><label className="space-y-1 text-sm font-medium">To date<input type="date" value={toDate} onChange={(e)=>setToDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void exportMembers()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white"><Download size={15}/> Membership CSV</button><button type="button" disabled={busy} onClick={()=>void exportFinance()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Finance CSV</button></div></section>}
+          {canExport&&<section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Export reports</h2><p className="mt-1 text-xs text-slate-500">Exports include only records returned by your access permissions. Sensitive identity numbers are never included. Dashboard finance totals use the latest 1,000 visible transactions.</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-medium">From date<input type="date" value={fromDate} onChange={(e)=>setFromDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label><label className="space-y-1 text-sm font-medium">To date<input type="date" value={toDate} onChange={(e)=>setToDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2"/></label></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void exportMembers()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white"><Download size={15}/> Membership CSV</button><button type="button" disabled={busy} onClick={()=>void exportFinance()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Finance CSV</button><button type="button" disabled={busy} onClick={()=>void exportRecruitment()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Recruitment CSV</button><button type="button" disabled={busy} onClick={()=>void exportProgrammes()} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold"><Download size={15}/> Programmes CSV</button></div></section>}
         </div>}
       </div>
     </main>
