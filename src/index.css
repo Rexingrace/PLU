@@ -1,4 +1,5 @@
-@import "tailwindcss";\n
+@import "tailwindcss";
+
 /* PLU system appearance: follows the user's operating-system preference. */
 :root {
   color-scheme: light;
@@ -27,7 +28,8 @@
   }
   body { background: var(--plu-page); color: var(--plu-text); }
   .bg-slate-50, .bg-slate-100 { background-color: var(--plu-page) !important; }
-  .bg-white { background-color: var(--plu-panel) !important; }
+  [class*="bg-slate-50/"], [class*="bg-slate-100/"] { background-color: var(--plu-panel-muted) !important; }
+  .bg-white, [class*="bg-white/"] { background-color: var(--plu-panel) !important; }
   .text-slate-900, .text-slate-800, .text-slate-700 { color: var(--plu-text) !important; }
   .text-slate-600, .text-slate-500, .text-slate-400 { color: var(--plu-muted) !important; }
   .border-slate-100, .border-slate-200, .border-slate-300 { border-color: var(--plu-border) !important; }
@@ -51,7 +53,7 @@
 
 @layer base {
   * {
-    border-color: var(--color-slate-800);
+    border-color: var(--plu-border, var(--color-slate-200));
   }
 }
 
