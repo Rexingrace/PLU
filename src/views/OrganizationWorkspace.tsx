@@ -40,7 +40,7 @@ const UNIT_ORDER: UnitType[] = [
 
 export const OrganizationWorkspace: React.FC = () => {
   const { user } = useAuth();
-  const canManage = user?.role === 'Admin' || user?.role === 'Super Admin';
+  const canManage = (user?.role === 'Admin' || user?.role === 'Super Admin') && import.meta.env.VITE_ENABLE_ORG_MANAGEMENT === 'true';
   const [units, setUnits] = useState<OrgUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
