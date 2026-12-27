@@ -8,6 +8,7 @@ import { FinanceWorkspace } from './FinanceWorkspace';
 import { DocumentsWorkspace } from './DocumentsWorkspace';
 import { RecruitmentWorkspace } from './RecruitmentWorkspace';
 import { ProgrammesWorkspace } from './ProgrammesWorkspace';
+import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
 type ModuleKey = 'membership' | 'organization' | 'communications' | 'finance' | 'documents' | 'recruitment' | 'programmes';
 
