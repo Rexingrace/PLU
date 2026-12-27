@@ -1,0 +1,40 @@
+name: Refresh patched npm lockfile
+
+on:
+  push:
+    branches: [feat/full-pprms-platform]
+    paths:
+      - 'package.json'
+      - '.github/workflows/refresh-lock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/full-pprms-platform
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Apply semver-safe security updates to lockfile
+        run: npm audit fix --package-lock-only --ignore-scripts
+      - name: Verify dependency audit
+        run: npm audit --audit-level=high
+      - name: Commit lockfile only when changed
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile already current."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: refresh npm lockfile for security patches"
+            git push origin HEAD:feat/full-pprms-platform
+          fi
