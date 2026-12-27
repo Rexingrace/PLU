@@ -259,3 +259,54 @@ begin
   end if;
 end
 $delegation_audit$;
+
+
+-- Local organizational administration is restricted to child units in the
+-- district officer's own subtree. No parent moves or hard deletes are exposed.
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
+select public.admin_create_scoped_org_unit(
+  'parish','Delegation Test Parish','TEST-PARISH',
+  '30000000-0000-4000-8000-000000000004','UG'
+);
+do $local_admin$
+declare v_parish uuid;
+begin
+  select id into v_parish from public.org_units where code='TEST-PARISH';
+  if v_parish is null then raise exception 'District officer could not create a local parish'; end if;
+  if not public.admin_update_scoped_org_unit(v_parish,'Updated Test Parish','TEST-PARISH',true) then
+    raise exception 'District officer could not update a local child unit';
+  end if;
+  begin
+    perform public.admin_create_scoped_org_unit(
+      'county','Out of Scope County','TEST-OUT-COUNTY',
+      '30000000-0000-4000-8000-000000000005','UG'
+    );
+    raise exception 'District officer created a child beneath another district';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_update_scoped_org_unit(
+      '30000000-0000-4000-8000-000000000005','Renamed Other District','TEST-OUT',true
+    );
+    raise exception 'District officer modified another district root';
+  exception when insufficient_privilege then null;
+  end;
+end
+$local_admin$;
+reset role;
+
+do $local_admin_audit$
+begin
+  if not exists(
+    select 1 from public.audit_events
+    where action='organization.local_unit_created' and entity_type='org_unit'
+      and after_data->>'code'='TEST-PARISH'
+  ) then raise exception 'Local unit creation was not audited'; end if;
+  if not exists(
+    select 1 from public.audit_events
+    where action='organization.local_unit_updated'
+      and after_data->>'name'='Updated Test Parish'
+  ) then raise exception 'Local unit update was not audited'; end if;
+end
+$local_admin_audit$;
