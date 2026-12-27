@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, ChevronDown, Edit3, Loader2, Plus, RefreshCw, Save, X } from 'lucide-react';
+import { Building2, Edit3, Loader2, Plus, RefreshCw, Save, Search, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
-type UnitType = 'national' | 'region' | 'district' | 'subcounty' | 'parish' | 'village' | 'diaspora_chapter';
+type UnitType = 'national' | 'region' | 'district' | 'county' | 'constituency' | 'subcounty' | 'municipality' | 'parish' | 'ward' | 'village' | 'diaspora_continent' | 'diaspora_country' | 'diaspora_region' | 'diaspora_city' | 'diaspora_chapter';
 type OrgUnit = {
   id: string;
   unit_type: UnitType;
@@ -15,27 +15,45 @@ type OrgUnit = {
   created_at: string;
 };
 
-const UNIT_LABELS: Record<UnitType, string> = {
+const getUnitDepth = (unit: OrgUnit, byId: Map<string, OrgUnit>, seen = new Set<string>()): number => {\n  if (!unit.parent_id || seen.has(unit.id)) return 0;\n  const parent = byId.get(unit.parent_id);\n  if (!parent) return 0;\n  seen.add(unit.id);\n  return 1 + getUnitDepth(parent, byId, seen);\n};\n\nconst UNIT_LABELS: Record<UnitType, string> = {
   national: 'National',
   region: 'Region',
   district: 'District',
-  subcounty: 'Subcounty',
+  county: 'County',
+  constituency: 'Constituency',
+  subcounty: 'Subcounty / Division',
+  municipality: 'Municipality',
   parish: 'Parish',
-  village: 'Village',
+  ward: 'Ward',
+  village: 'Village / Cell',
+  diaspora_continent: 'Diaspora continent',
+  diaspora_country: 'Diaspora country',
+  diaspora_region: 'State / Province',
+  diaspora_city: 'Diaspora city',
   diaspora_chapter: 'Diaspora chapter',
 };
 
-const PARENT_TYPE: Partial<Record<UnitType, UnitType>> = {
-  region: 'national',
-  district: 'region',
-  subcounty: 'district',
-  parish: 'subcounty',
-  village: 'parish',
-  diaspora_chapter: 'national',
+const PARENT_TYPES: Partial<Record<UnitType, UnitType[]>> = {
+  region: ['national'],
+  district: ['region'],
+  county: ['district'],
+  constituency: ['district'],
+  subcounty: ['district', 'county'],
+  municipality: ['district'],
+  parish: ['subcounty', 'municipality'],
+  ward: ['municipality'],
+  village: ['parish'],
+  diaspora_continent: ['national'],
+  diaspora_country: ['diaspora_continent'],
+  diaspora_region: ['diaspora_country'],
+  diaspora_city: ['diaspora_country', 'diaspora_region'],
+  diaspora_chapter: ['diaspora_city'],
 };
 
 const UNIT_ORDER: UnitType[] = [
-  'national', 'region', 'district', 'subcounty', 'parish', 'village', 'diaspora_chapter',
+  'national', 'region', 'district', 'county', 'constituency', 'subcounty',
+  'municipality', 'parish', 'ward', 'village',
+  'diaspora_continent', 'diaspora_country', 'diaspora_region', 'diaspora_city', 'diaspora_chapter',
 ];
 
 export const OrganizationWorkspace: React.FC = () => {
@@ -52,6 +70,8 @@ export const OrganizationWorkspace: React.FC = () => {
   const [code, setCode] = useState('');
   const [parentId, setParentId] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [countryCode, setCountryCode] = useState('UG');
 
   const loadUnits = useCallback(async () => {
     if (!supabase) {
@@ -124,7 +144,7 @@ export const OrganizationWorkspace: React.FC = () => {
       name: name.trim(),
       code: code.trim() || null,
       parent_id: unitType === 'national' ? null : parentId,
-      country_code: 'UG',
+      country_code: countryCode.trim().toUpperCase() || 'UG',
     };
     const result = editingId
       ? await supabase.from('org_units').update(payload).eq('id', editingId).select('id').single()
@@ -157,7 +177,7 @@ export const OrganizationWorkspace: React.FC = () => {
     setSaving(false);
   };
 
-  const sortedUnits = [...units].sort((a, b) => {
+  const sortedUnits = [...units].filter((unit) => `${unit.name} ${unit.code ?? ''} ${UNIT_LABELS[unit.unit_type]}`.toLowerCase().includes(searchQuery.toLowerCase())).sort((a, b) => {
     const order = UNIT_ORDER.indexOf(a.unit_type) - UNIT_ORDER.indexOf(b.unit_type);
     return order || a.name.localeCompare(b.name);
   });
@@ -202,7 +222,7 @@ export const OrganizationWorkspace: React.FC = () => {
               <label className="space-y-1 text-sm font-medium">Code (optional)
                 <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={32} className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Unique unit code" />
               </label>
-              {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
+              {unitType.startsWith('diaspora_') && <label className="space-y-1 text-sm font-medium">Country code\n                <input value={countryCode} onChange={(event) => setCountryCode(event.target.value.toUpperCase())} maxLength={2} minLength={2} pattern="[A-Z]{2}" required className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="UG" />\n              </label>}\n              {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
                 <select value={parentId} onChange={(event) => setParentId(event.target.value)} required className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
                   <option value="">Select {UNIT_LABELS[PARENT_TYPE[unitType] ?? 'national'].toLowerCase()}</option>
                   {parentOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.code ? ` · ${unit.code}` : ''}</option>)}
@@ -218,7 +238,7 @@ export const OrganizationWorkspace: React.FC = () => {
           </form>
         )}
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">\n          {UNIT_ORDER.map((type) => <div key={type} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-slate-500">{UNIT_LABELS[type]}</p><p className="mt-1 text-2xl font-bold text-slate-900">{units.filter((unit) => unit.unit_type === type).length}</p></div>)}\n        </section>\n\n        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <div><h2 className="font-semibold">Organizational units</h2><p className="text-xs text-slate-500">{units.length} units · server-backed records</p></div>
             {loading && <Loader2 className="animate-spin text-slate-500" size={18} />}
@@ -231,7 +251,7 @@ export const OrganizationWorkspace: React.FC = () => {
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Parent</th><th className="px-4 py-3">Code</th><th className="px-4 py-3">Status</th>{canManage && <th className="px-4 py-3">Actions</th>}</tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {sortedUnits.map((unit) => <tr key={unit.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium">{unit.name}</td>
+                    <td className="px-4 py-3 font-medium"><span style={{ paddingLeft: `${Math.min(getUnitDepth(unit, byId), 6) * 14}px` }} className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-indigo-500" />{unit.name}</span></td>
                     <td className="px-4 py-3">{UNIT_LABELS[unit.unit_type]}</td>
                     <td className="px-4 py-3 text-slate-600">{unit.parent_id ? byId.get(unit.parent_id)?.name ?? 'Unavailable' : '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs">{unit.code || '—'}</td>
@@ -248,7 +268,7 @@ export const OrganizationWorkspace: React.FC = () => {
         </section>
 
         {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an administrator.</p>}
-        <p className="text-xs text-slate-500">The database validates parent-child relationships, prevents invalid hierarchy changes and protects active children when a parent is deactivated.</p>
+        <p className="text-xs text-slate-500">Uganda and diaspora structures are managed independently. Database rules validate each parent-child relationship, prevent hierarchy cycles and preserve active descendants. Historical transfers and appointments are maintained separately from a person's canonical identity.</p>
       </div>
     </main>
   );
