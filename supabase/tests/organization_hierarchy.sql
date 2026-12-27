@@ -1,0 +1,50 @@
+-- Synthetic organization hierarchy integrity tests; never run against production.
+\set ON_ERROR_STOP on
+
+insert into public.org_units(id,unit_type,name,code,parent_id) values
+('20000000-0000-4000-8000-000000000001','national','PLU National','PLU-NAT',null),
+('20000000-0000-4000-8000-000000000002','region','Central Region','UG-CENTRAL','20000000-0000-4000-8000-000000000001'),
+('20000000-0000-4000-8000-000000000003','district','Kampala District','UG-KLA','20000000-0000-4000-8000-000000000002'),
+('20000000-0000-4000-8000-000000000004','subcounty','Kampala Central','UG-KLA-C','20000000-0000-4000-8000-000000000003'),
+('20000000-0000-4000-8000-000000000005','parish','Central Parish','UG-KLA-C-01','20000000-0000-4000-8000-000000000004'),
+('20000000-0000-4000-8000-000000000006','village','Civic Village','UG-KLA-C-01-01','20000000-0000-4000-8000-000000000005'),
+('20000000-0000-4000-8000-000000000007','diaspora_chapter','Diaspora Chapter','PLU-DIASPORA','20000000-0000-4000-8000-000000000001');
+
+do $$
+begin
+  begin
+    insert into public.org_units(unit_type,name,parent_id)
+    values ('district','Invalid District','20000000-0000-4000-8000-000000000001');
+    raise exception 'District with national parent was incorrectly accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into public.org_units(unit_type,name)
+    values ('region','Parentless Region');
+    raise exception 'Parentless region was incorrectly accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update public.org_units
+    set parent_id='20000000-0000-4000-8000-000000000003'
+    where id='20000000-0000-4000-8000-000000000002';
+    raise exception 'Region reparented below district';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update public.org_units set is_active=false
+    where id='20000000-0000-4000-8000-000000000001';
+    raise exception 'National unit deactivated with active children';
+  exception when check_violation then null;
+  end;
+
+  if (select count(*) from public.org_units) <> 7 then
+    raise exception 'Invalid hierarchy attempts changed organizational data';
+  end if;
+end
+$$;
+
+select 'organization hierarchy tests passed' as result;
