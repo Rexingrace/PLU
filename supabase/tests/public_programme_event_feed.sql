@@ -10,12 +10,12 @@ insert into public.programme_events(
 set local role anon;
 select set_config('request.jwt.claim.role','anon',true);
 do $test$
-declare v_count integer; v_title text;
+declare v_count integer; v_title text; v_base_count integer;
 begin
- raise notice 'current role %, RLS active %, view rows %, base rows %',current_user,row_security_active('public.programme_events'),(select count(*) from public.public_programme_events),(select count(*) from public.programme_events);
  select count(*),max(title) into v_count,v_title from public.public_programme_events;
- if v_count<>1 or v_title<>'Public test event' then
-   raise exception 'Public event view did not restrict output to published rows';
+ select count(*) into v_base_count from public.programme_events;
+ if v_count<>1 or v_title<>'Public test event' or v_base_count<>1 then
+   raise exception 'Anonymous public event access did not restrict rows to published events';
  end if;
  if has_column_privilege('anon','public.programme_events','budget','SELECT') then
    raise exception 'Anonymous role has access to private finance fields on programme_events';
