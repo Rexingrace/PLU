@@ -80,6 +80,7 @@ begin
     raise exception 'PLU user profile not found' using errcode = '42501';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended('plu-message:' || p_request_id::text, 0));
   select id into v_message_id
   from public.messages
   where sender_user_id = v_user_id and request_id = p_request_id;
@@ -141,6 +142,8 @@ begin
   if v_read_at is null then
     raise exception 'Message not found or you are not its recipient' using errcode = '42501';
   end if;
+  update public.notifications set read_at = coalesce(read_at,v_read_at)
+  where recipient_user_id = v_user_id and related_entity_type = 'message' and related_entity_id = p_message_id;
   return v_read_at;
 end;
 $function$;
@@ -178,6 +181,7 @@ begin
     raise exception 'Memo details or recipient list are invalid';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended('plu-memo:' || p_request_id::text, 0));
   select id into v_memo_id
   from public.internal_memos
   where created_by = v_user_id and request_id = p_request_id;
@@ -241,6 +245,8 @@ begin
   if v_acknowledged_at is null then
     raise exception 'Memo not found or you are not a recipient' using errcode = '42501';
   end if;
+  update public.notifications set read_at = coalesce(read_at,v_acknowledged_at)
+  where recipient_user_id = v_user_id and related_entity_type = 'memo' and related_entity_id = p_memo_id;
   insert into public.audit_events(actor_user_id,action,entity_type,entity_id,after_data)
   values (v_user_id,'communication.memo.acknowledged','internal_memo',p_memo_id,
     jsonb_build_object('acknowledged_at',v_acknowledged_at));
