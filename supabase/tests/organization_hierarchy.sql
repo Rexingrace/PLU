@@ -51,7 +51,7 @@ $$;
 -- Verify the same hierarchy constraints execute for an authenticated administrator.
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',false);
-do $
+do $orgtest$
 begin
   begin
     insert into public.org_units(unit_type,name,parent_id)
@@ -60,7 +60,7 @@ begin
   exception when check_violation then null;
   end;
 end
-$;
+$orgtest$;
 reset role;
 
 select 'organization hierarchy tests passed' as result;
