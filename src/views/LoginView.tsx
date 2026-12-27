@@ -180,7 +180,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         <form onSubmit={recoveryMode ? handlePasswordUpdate : resetMode ? handleResetRequest : handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label className="block text-slate-300 font-bold mb-1">
-              Email or username
+              {resetMode ? 'Email address' : 'Account'}
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
@@ -188,7 +188,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
                 type="text"
                 required
                 autoComplete={SUPABASE_AUTH_CONFIGURED ? 'email' : 'username'}
-                placeholder="Enter your email or username"
+                placeholder={resetMode ? "Enter your email address" : "Enter your account ID"}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 className="plu-login-input w-full pl-9 pr-3 py-2 rounded-xl focus:outline-none"
