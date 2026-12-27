@@ -59,11 +59,7 @@ drop policy if exists "finance accounts visible to finance roles" on public.fina
 create policy "finance accounts visible to finance roles"
 on public.finance_accounts for select to authenticated
 using (
-  exists (
-    select 1 from public.user_profiles p
-    where p.id=(select auth.uid())
-      and p.role in ('administrator','secretary','finance','leadership')
-  )
+  private.has_role(array['administrator','secretary','finance','leadership'])
 );
 create policy "finance accounts created by finance administrators"
 on public.finance_accounts for insert to authenticated
