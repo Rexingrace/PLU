@@ -70,6 +70,7 @@ jobs:
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231934_grant_local_org_unit_update_rpc.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231949_consent_based_scoped_location_sharing.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227232745_public_programme_event_feed.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227233051_enforce_public_event_publication_boundary.sql
       - name: Run organization hierarchy integrity tests
         env:
           PGPASSWORD: postgres
