@@ -1,5 +1,32 @@
 -- Scoped delegated administration: district officers may appoint mobilizers
 -- only inside their own district subtree. National privileges remain centralized.
+create or replace function private.can_view_delegated_profile(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1
+    from public.user_profiles actor
+    join public.members member_record on member_record.owner_user_id=p_user_id
+    join public.org_units district_unit
+      on district_unit.unit_type='district'
+      and (
+        member_record.district=district_unit.name
+        or member_record.district=district_unit.code
+      )
+    where actor.id=(select auth.uid())
+      and actor.is_active is true
+      and actor.role='district'
+      and private.can_manage_org_unit(district_unit.id)
+  )
+$function$;
+
+revoke all on function private.can_view_delegated_profile(uuid) from public,anon;
+grant execute on function private.can_view_delegated_profile(uuid) to authenticated,service_role;
+
 drop policy if exists "district officers read profiles in managed units" on public.user_profiles;
 create policy "district officers read profiles in managed units"
 on public.user_profiles
