@@ -340,10 +340,10 @@ export const OrganizationWorkspace: React.FC = () => {
                     <td className="px-4 py-3 font-mono text-xs">{unit.code || '—'}</td>
                     <td className="px-4 py-3 text-xs">{unit.country_code || '—'}</td>
                     <td className="px-4 py-3"><span className={unit.is_active ? 'rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700' : 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600'}>{unit.is_active ? 'Active' : 'Inactive'}</span></td>
-                    {(canManageAll || (canManageLocal && scopedUnitIds.has(unit.id) && !['national','region','district'].includes(unit.unit_type))) && <td className="px-4 py-3"><div className="flex gap-2">
+                    {canManage && <td className="px-4 py-3">{(canManageAll || (canManageLocal && scopedUnitIds.has(unit.id) && !['national','region','district'].includes(unit.unit_type))) && <div className="flex gap-2">
                       <button type="button" onClick={() => startEdit(unit)} className="rounded-md border border-slate-300 p-2 hover:bg-slate-100" title="Edit unit"><Edit3 size={14} /></button>
                       <button type="button" disabled={saving} onClick={() => void toggleActive(unit)} className="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-50">{unit.is_active ? 'Deactivate' : 'Activate'}</button>
-                    </div></td>}
+                    </div>}</td>}
                   </tr>)}
                 </tbody>
               </table>
