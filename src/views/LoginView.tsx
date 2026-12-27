@@ -12,6 +12,7 @@ import {
 import { PluLogo } from '../components/common/PluLogo';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
 interface LoginViewProps {
   onBackToPublic?: () => void;
@@ -137,17 +138,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
 
       {/* Main Card */}
       <div className="plu-login-card w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 space-y-5">
-        {/* Back to Public link */}
-        {onBackToPublic && (
-          <button
-            type="button"
-            onClick={onBackToPublic}
-            className="text-xs text-slate-400 hover:text-amber-400 transition flex items-center gap-1.5 cursor-pointer pb-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>&larr; Back to Public PLU Website</span>
-          </button>
-        )}
+        <div className="flex items-center justify-between gap-2">
+          {onBackToPublic ? (
+            <button type="button" onClick={onBackToPublic} className="text-xs text-slate-400 hover:text-amber-400 transition flex items-center gap-1.5 cursor-pointer pb-1">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to public website</span>
+            </button>
+          ) : <span />}
+          <ThemePreferenceControl />
+        </div>
 
         {/* Emblem & Branding */}
         <div className="text-center space-y-1.5">
