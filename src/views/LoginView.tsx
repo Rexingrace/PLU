@@ -11,14 +11,14 @@ import {
 } from 'lucide-react';
 import { PluLogo } from '../components/common/PluLogo';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
+import { supabase, isSupabaseAuthConfigured } from '../lib/supabase';
 import { ThemePreferenceControl } from '../components/common/ThemePreferenceControl';
 
 interface LoginViewProps {
   onBackToPublic?: () => void;
 }
 
-const SUPABASE_AUTH_CONFIGURED = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) && import.meta.env.VITE_AUTH_MODE !== 'api';
+const SUPABASE_AUTH_CONFIGURED = isSupabaseAuthConfigured && import.meta.env.VITE_AUTH_MODE !== 'api';
 
 export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   const { login } = useAuth();
