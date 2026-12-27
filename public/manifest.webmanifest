@@ -1,0 +1,14 @@
+{
+  "name": "PLU Party Recruitment & Performance Management System",
+  "short_name": "PLU PPRMS",
+  "description": "PLU organizational membership, field operations and administration.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#102a43",
+  "icons": [
+    {"src":"/plu-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
