@@ -177,7 +177,9 @@ on conflict(id) do nothing;
 insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id,is_active) values
 ('10000000-0000-4000-8000-000000000006','district-delegate@test.invalid','District Delegate','district','district','30000000-0000-4000-8000-000000000003',true),
 ('10000000-0000-4000-8000-000000000007','local-target@test.invalid','Local Target','member',null,null,true)
-on conflict(id) do nothing;
+on conflict(id) do update set
+  role=excluded.role,scope_type=excluded.scope_type,scope_id=excluded.scope_id,
+  is_active=true,updated_at=now();
 
 insert into public.members(
   id,membership_number,person_id,owner_user_id,status,region,district
