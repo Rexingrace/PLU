@@ -2,6 +2,10 @@
 -- Additive only. This migration is intentionally not applied to production by this change.
 
 create sequence if not exists public.plu_application_number_seq;
+create index if not exists people_nin_hash_idx on public.people(nin_hash) where nin_hash is not null;
+create index if not exists people_normalized_phone_idx
+  on public.people ((regexp_replace(coalesce(phone,''),'[^0-9]','','g')))
+  where phone is not null;
 
 create or replace function public.submit_membership_application(
   p_full_name text,
@@ -61,14 +65,18 @@ begin
   if coalesce(p_region,'') = '' or coalesce(p_district,'') = '' then
     raise exception 'Region and district are required';
   end if;
-  if p_gender not in ('Male','Female','Other') then
+  if p_gender is null or p_gender not in ('Male','Female','Other') then
     raise exception 'Invalid gender value';
   end if;
   if coalesce(p_idempotency_key,'') !~ '^[A-Za-z0-9-]{16,80}$' then
     raise exception 'A valid submission key is required';
   end if;
 
-  if v_profile.scope_type = 'district'
+  if v_profile.role = 'district'
+     and (v_profile.scope_type <> 'district' or coalesce(v_profile.scope_id,'') <> p_district) then
+    raise exception 'Your district account must be assigned to this district' using errcode = '42501';
+  end if;
+  if v_profile.role = 'mobilizer' and v_profile.scope_type = 'district'
      and coalesce(v_profile.scope_id,'') <> p_district then
     raise exception 'You may only register applicants in your assigned district' using errcode = '42501';
   end if;
