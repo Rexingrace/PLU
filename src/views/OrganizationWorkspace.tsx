@@ -83,7 +83,7 @@ export const OrganizationWorkspace: React.FC = () => {
 
   const loadUnits = useCallback(async () => {
     if (!supabase) {
-      setError('The Supabase client is not configured in this deployment.');
+      setError('Organizational services are temporarily unavailable.');
       setLoading(false);
       return;
     }
@@ -94,7 +94,7 @@ export const OrganizationWorkspace: React.FC = () => {
       .select('id,unit_type,name,code,parent_id,country_code,is_active,created_at')
       .order('name', { ascending: true });
     if (queryError) {
-      setError(queryError.message);
+      setError('We could not load the organizational structure. Please try again.');
       setUnits([]);
     } else {
       setUnits((data ?? []) as OrgUnit[]);
@@ -160,7 +160,7 @@ export const OrganizationWorkspace: React.FC = () => {
       ? await supabase.from('org_units').update(payload).eq('id', editingId).select('id').single()
       : await supabase.from('org_units').insert(payload).select('id').single();
     if (result.error) {
-      setError(result.error.message);
+      setError('The organizational change could not be saved. Check the selected parent and unit details.');
     } else {
       setNotice(editingId ? 'Organizational unit updated.' : 'Organizational unit created.');
       resetForm();
@@ -179,7 +179,7 @@ export const OrganizationWorkspace: React.FC = () => {
       .update({ is_active: !unit.is_active })
       .eq('id', unit.id);
     if (updateError) {
-      setError(updateError.message);
+      setError('The unit status could not be changed. Check its active child units and try again.');
     } else {
       setNotice(unit.is_active ? 'Unit deactivated.' : 'Unit reactivated.');
       await loadUnits();
