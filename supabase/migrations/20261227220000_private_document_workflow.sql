@@ -37,9 +37,11 @@ drop policy if exists "documents reviewed by authorized staff" on public.documen
 create policy "documents visible to owner uploader or scoped staff"
 on public.documents for select to authenticated
 using (
+  private.is_active_user() and (
   owner_user_id=(select auth.uid())
   or uploaded_by=(select auth.uid())
   or (org_unit_id is not null and private.can_access_org_unit(org_unit_id))
+  )
 );
 revoke all on public.documents from authenticated;
 grant select on public.documents to authenticated;
@@ -178,13 +180,13 @@ drop policy if exists "private docs delete own folder or admin" on storage.objec
 create policy "private documents uploaded to owner folder"
 on storage.objects for insert to authenticated
 with check (
-  bucket_id='plu-private-documents'
+  bucket_id='plu-private-documents' and private.is_active_user()
   and (storage.foldername(name))[1]=(select auth.uid())::text
 );
 create policy "private documents read by owner or scoped reviewer"
 on storage.objects for select to authenticated
 using (
-  bucket_id='plu-private-documents'
+  bucket_id='plu-private-documents' and private.is_active_user()
   and (
     (storage.foldername(name))[1]=(select auth.uid())::text
     or private.can_access_document_storage_path(name)
@@ -193,7 +195,7 @@ using (
 create policy "private unregistered uploads cleaned by owner"
 on storage.objects for delete to authenticated
 using (
-  bucket_id='plu-private-documents'
+  bucket_id='plu-private-documents' and private.is_active_user()
   and (storage.foldername(name))[1]=(select auth.uid())::text
   and not exists (
     select 1 from public.documents d
