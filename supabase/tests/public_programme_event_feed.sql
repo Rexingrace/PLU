@@ -12,6 +12,7 @@ select set_config('request.jwt.claim.role','anon',true);
 do $test$
 declare v_count integer; v_title text;
 begin
+ raise notice 'current role %, RLS active %, view rows %, base rows %',current_user,row_security_active('public.programme_events'),(select count(*) from public.public_programme_events),(select count(*) from public.programme_events);
  select count(*),max(title) into v_count,v_title from public.public_programme_events;
  if v_count<>1 or v_title<>'Public test event' then
    raise exception 'Public event view did not restrict output to published rows';
