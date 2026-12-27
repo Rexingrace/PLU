@@ -1,0 +1,137 @@
+-- Disposable PostgreSQL fixture for PLU membership migration tests.
+-- Contains schema only and synthetic identities; never connects to production.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists vault;
+create table vault.decrypted_secrets(name text primary key, decrypted_secret text not null);
+insert into vault.decrypted_secrets(name,decrypted_secret) values ('plu_nin_hmac_key','test-only-hmac-secret-not-for-production');
+create schema if not exists auth;
+create role anon nologin;
+create role authenticated nologin;
+
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+
+create or replace function auth.jwt()
+returns jsonb language sql stable
+as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+
+create table public.user_profiles (
+  id uuid primary key,
+  email text,
+  display_name text not null default '',
+  role text not null default 'member',
+  scope_type text,
+  scope_id text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.people (
+  id uuid primary key default gen_random_uuid(),
+  person_number text,
+  full_name text not null,
+  email text,
+  phone text,
+  date_of_birth date,
+  gender text,
+  address text,
+  region text,
+  district text,
+  nin_ciphertext bytea,
+  nin_hash text,
+  nin_last4 char(4),
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.membership_applications (
+  id uuid primary key default gen_random_uuid(),
+  application_number text unique,
+  person_id uuid references public.people(id),
+  applicant_user_id uuid,
+  status text not null default 'submitted',
+  submitted_at timestamptz,
+  reviewed_by uuid,
+  reviewed_at timestamptz,
+  reviewer_notes text,
+  source text,
+  region text,
+  district text,
+  idempotency_key text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index membership_applications_idempotency_test_idx
+  on public.membership_applications(applicant_user_id,idempotency_key)
+  where idempotency_key is not null;
+
+create table public.members (
+  id uuid primary key default gen_random_uuid(),
+  membership_number text unique,
+  person_id uuid not null references public.people(id),
+  application_id uuid unique references public.membership_applications(id),
+  owner_user_id uuid,
+  status text not null default 'pending_verification',
+  member_role text not null default 'member',
+  region text,
+  district text,
+  approved_by uuid,
+  approved_at timestamptz,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.audit_events (
+  id bigint generated always as identity primary key,
+  actor_user_id uuid,
+  action text not null,
+  entity_type text not null,
+  entity_id uuid,
+  before_data jsonb,
+  after_data jsonb,
+  ip_hash text,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.user_profiles enable row level security;
+alter table public.people enable row level security;
+alter table public.membership_applications enable row level security;
+alter table public.members enable row level security;
+alter table public.audit_events enable row level security;
+
+create policy "profile self read" on public.user_profiles
+for select to authenticated using (id = (select auth.uid()));
+create policy "people create by authorized staff" on public.people
+for insert to authenticated with check (
+  exists (select 1 from public.user_profiles p where p.id=(select auth.uid())
+    and p.role in ('administrator','secretary','district','mobilizer'))
+);
+create policy "people visible to authorized staff" on public.people
+for select to authenticated using (
+  exists (select 1 from public.user_profiles p where p.id=(select auth.uid())
+    and p.role in ('administrator','secretary','district','mobilizer'))
+);
+create policy "applications submitted by applicant or staff" on public.membership_applications
+for insert to authenticated with check (applicant_user_id=(select auth.uid()));
+create policy "applications visible to applicant or staff" on public.membership_applications
+for select to authenticated using (applicant_user_id=(select auth.uid()));
+create policy "applications reviewed by authorized staff" on public.membership_applications
+for update to authenticated using (true) with check (true);
+create policy "members visible within authorized scope" on public.members
+for select to authenticated using (true);
+create policy "members created by authorized staff" on public.members
+for insert to authenticated with check (true);
+create policy "members updated by authorized reviewers" on public.members
+for update to authenticated using (true) with check (true);
+
+grant usage on schema public, auth to authenticated, anon;
+grant execute on function auth.uid() to authenticated, anon;
+grant execute on function auth.jwt() to authenticated, anon;
+grant select on public.user_profiles, public.membership_applications, public.people, public.members to authenticated;
+grant insert, update on public.people, public.membership_applications, public.members to authenticated;
+grant select, insert on public.audit_events to authenticated;

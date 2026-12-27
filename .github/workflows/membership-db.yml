@@ -1,0 +1,57 @@
+name: PLU membership database tests
+
+on:
+  pull_request:
+    branches: [main, Plu.re]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/membership-db.yml'
+  push:
+    branches: [feat/membership-approval-workflow]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/membership-db.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  membership-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: plu_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d plu_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Build disposable Supabase-compatible schema fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/membership_fixture.sql
+      - name: Apply membership migrations to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227130000_membership_approval_workflow.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227140000_membership_registration_and_review.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_harden_nin_fingerprinting.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227160000_lockdown_membership_table_writes.sql
+      - name: Run membership authorization and workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/membership_workflow.sql
