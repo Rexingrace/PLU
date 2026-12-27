@@ -22,8 +22,8 @@ type ApplicationRow = {
 
 export const MembershipWorkspace: React.FC = () => {
   const { user, hasPermission, logout } = useAuth();
-  const canRegister = hasPermission('register_members');
-  const canReview = hasPermission('approve_members') || user?.role === 'Admin';
+  const canRegister = hasPermission('register_members') && import.meta.env.VITE_ENABLE_MEMBERSHIP === 'true';
+  const canReview = (hasPermission('approve_members') || user?.role === 'Admin') && import.meta.env.VITE_ENABLE_MEMBERSHIP === 'true';
   const [rows, setRows] = useState<ApplicationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
