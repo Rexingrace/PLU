@@ -212,6 +212,15 @@ begin
   if v_account.currency is distinct from v_counter.currency then
     raise exception 'Both accounts must use the same currency' using errcode='22023';
   end if;
+  if p_transaction_type='income' and (v_account.account_class<>'asset' or v_counter.account_class<>'income') then
+    raise exception 'Income must debit an asset account and credit an income account' using errcode='22023';
+  end if;
+  if p_transaction_type='expense' and (v_account.account_class<>'asset' or v_counter.account_class<>'expense') then
+    raise exception 'Expenses must credit an asset account and debit an expense account' using errcode='22023';
+  end if;
+  if p_transaction_type='transfer' and (v_account.account_class<>'asset' or v_counter.account_class<>'asset') then
+    raise exception 'Transfers must move value between asset accounts' using errcode='22023';
+  end if;
 
   v_transaction_number := 'PLU-TXN-' ||
     to_char(now() at time zone 'UTC','YYYY') || '-' ||
