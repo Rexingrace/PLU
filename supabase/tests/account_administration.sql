@@ -177,6 +177,14 @@ insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id,
 ('10000000-0000-4000-8000-000000000007','local-target@test.invalid','Local Target','member',null,null,true)
 on conflict(id) do nothing;
 
+insert into public.members(
+  id,membership_number,person_id,owner_user_id,status,region,district
+) values (
+  'a0000000-0000-4000-8000-000000000007','PLU-MEM-DELEGATION-TEST',
+  'a0000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000007',
+  'active','Delegation Test Region','Delegation Test District'
+) on conflict(id) do nothing;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',false);
 select public.admin_set_scoped_user_role(
