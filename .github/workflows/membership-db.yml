@@ -49,6 +49,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227130000_membership_approval_workflow.sql
           psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227140000_membership_registration_and_review.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_harden_nin_fingerprinting.sql
       - name: Run membership authorization and workflow tests
         env:
           PGPASSWORD: postgres
