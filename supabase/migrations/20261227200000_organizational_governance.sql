@@ -175,6 +175,16 @@ with check (
   or (unit_id is null and exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary')))
 );
 
+create policy "open vacancies visible to active members"
+on public.organizational_vacancies for select to authenticated
+using (
+  status='open'
+  and exists (
+    select 1 from public.members m
+    where m.owner_user_id=(select auth.uid()) and m.status='active'
+  )
+);
+
 create policy "role applications visible to applicant or scoped reviewers"
 on public.organizational_role_applications for select to authenticated
 using (
@@ -255,20 +265,6 @@ with check (
     where c.id=committee_id and private.can_manage_org_unit(c.unit_id)
   )
 );
-create policy "committee memberships updated by authorized officers"
-on public.organizational_committee_members for update to authenticated
-using (
-  exists (
-    select 1 from public.organizational_committees c
-    where c.id=committee_id and private.can_manage_org_unit(c.unit_id)
-  )
-)
-with check (
-  exists (
-    select 1 from public.organizational_committees c
-    where c.id=committee_id and private.can_manage_org_unit(c.unit_id)
-  )
-);
 
 create or replace view public.active_organizational_appointments
 with (security_invoker=true)
@@ -285,7 +281,7 @@ to authenticated;
 grant insert,update on public.organizational_role_applications to authenticated;
 grant insert,update on public.organizational_appointments to authenticated;
 grant insert,update on public.organizational_committees to authenticated;
-grant insert,update on public.organizational_committee_members to authenticated;
+grant insert on public.organizational_committee_members to authenticated;
 revoke delete on public.organizational_role_applications,
   public.organizational_appointments,public.organizational_committees,
   public.organizational_committee_members from authenticated;
