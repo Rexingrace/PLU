@@ -286,6 +286,52 @@ revoke delete on public.organizational_role_applications,
   public.organizational_appointments,public.organizational_committees,
   public.organizational_committee_members from authenticated;
 
+create or replace function private.guard_org_appointment_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if row(new.member_id,new.vacancy_id,new.unit_id,new.title,new.start_date,new.appointed_by)
+     is distinct from
+     row(old.member_id,old.vacancy_id,old.unit_id,old.title,old.start_date,old.appointed_by) then
+    raise exception 'Appointment identity and original authority are immutable; create a new appointment or record a status change';
+  end if;
+  return new;
+end;
+$function$;
+
+create or replace function private.guard_org_role_application_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if row(new.vacancy_id,new.member_id,new.applicant_user_id,new.unit_id)
+     is distinct from
+     row(old.vacancy_id,old.member_id,old.applicant_user_id,old.unit_id) then
+    raise exception 'Role application identity and organizational scope are immutable';
+  end if;
+  if old.status in ('approved','rejected','withdrawn') and new.status is distinct from old.status then
+    raise exception 'A final role application decision cannot be overwritten';
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_org_appointment_update() from public,anon,authenticated;
+revoke all on function private.guard_org_role_application_update() from public,anon,authenticated;
+
+drop trigger if exists guard_org_appointment_update on public.organizational_appointments;
+create trigger guard_org_appointment_update
+before update on public.organizational_appointments
+for each row execute function private.guard_org_appointment_update();
+
+drop trigger if exists guard_org_role_application_update on public.organizational_role_applications;
+create trigger guard_org_role_application_update
+before update on public.organizational_role_applications
+for each row execute function private.guard_org_role_application_update();
+
 -- Governance history is append-only through this internal trigger.
 create or replace function private.audit_org_governance_change()
 returns trigger
