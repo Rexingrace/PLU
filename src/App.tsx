@@ -92,7 +92,7 @@ const MainLayout: React.FC = () => {
   if (isBackendAuthEnabled) {
     const handleSignOut = async () => {
       const result = await logout();
-      if (!result.success) setAuthServiceMessage(result.error || 'Unable to sign out.');
+      if (!result.success) setAuthServiceMessage('Unable to sign out. Please try again.');
     };
 
     return (
