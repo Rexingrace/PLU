@@ -141,7 +141,6 @@ create table public.documents (
   reviewed_by uuid,
   reviewed_at timestamptz,
   bucket_id text not null default 'plu-private-documents',
-  org_unit_id uuid references public.org_units(id),
   review_notes text,
   expires_at date,
   supersedes_document_id uuid references public.documents(id),
