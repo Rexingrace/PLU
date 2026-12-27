@@ -15,7 +15,15 @@ type OrgUnit = {
   created_at: string;
 };
 
-const getUnitDepth = (unit: OrgUnit, byId: Map<string, OrgUnit>, seen = new Set<string>()): number => {\n  if (!unit.parent_id || seen.has(unit.id)) return 0;\n  const parent = byId.get(unit.parent_id);\n  if (!parent) return 0;\n  seen.add(unit.id);\n  return 1 + getUnitDepth(parent, byId, seen);\n};\n\nconst UNIT_LABELS: Record<UnitType, string> = {
+const getUnitDepth = (unit: OrgUnit, byId: Map<string, OrgUnit>, seen = new Set<string>()): number => {
+  if (!unit.parent_id || seen.has(unit.id)) return 0;
+  const parent = byId.get(unit.parent_id);
+  if (!parent) return 0;
+  seen.add(unit.id);
+  return 1 + getUnitDepth(parent, byId, seen);
+};
+
+const UNIT_LABELS: Record<UnitType, string> = {
   national: 'National',
   region: 'Region',
   district: 'District',
@@ -100,9 +108,9 @@ export const OrganizationWorkspace: React.FC = () => {
 
   const byId = useMemo(() => new Map(units.map((unit) => [unit.id, unit])), [units]);
   const parentOptions = useMemo(() => {
-    const expected = PARENT_TYPE[unitType];
+    const expected = PARENT_TYPES[unitType];
     if (!expected) return [];
-    return units.filter((unit) => unit.unit_type === expected && unit.is_active);
+    return units.filter((unit) => expected.includes(unit.unit_type) && unit.is_active);
   }, [units, unitType]);
 
   const resetForm = () => {
@@ -111,6 +119,7 @@ export const OrganizationWorkspace: React.FC = () => {
     setName('');
     setCode('');
     setParentId('');
+    setCountryCode('UG');
     setShowForm(false);
   };
 
@@ -120,6 +129,7 @@ export const OrganizationWorkspace: React.FC = () => {
     setName(unit.name);
     setCode(unit.code ?? '');
     setParentId(unit.parent_id ?? '');
+    setCountryCode(unit.country_code ?? 'UG');
     setShowForm(true);
     setError('');
     setNotice('');
@@ -222,7 +232,10 @@ export const OrganizationWorkspace: React.FC = () => {
               <label className="space-y-1 text-sm font-medium">Code (optional)
                 <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={32} className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Unique unit code" />
               </label>
-              {unitType.startsWith('diaspora_') && <label className="space-y-1 text-sm font-medium">Country code\n                <input value={countryCode} onChange={(event) => setCountryCode(event.target.value.toUpperCase())} maxLength={2} minLength={2} pattern="[A-Z]{2}" required className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="UG" />\n              </label>}\n              {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
+              {unitType.startsWith('diaspora_') && <label className="space-y-1 text-sm font-medium">Country code
+                <input value={countryCode} onChange={(event) => setCountryCode(event.target.value.toUpperCase())} maxLength={2} minLength={2} pattern="[A-Z]{2}" required className="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="UG" />
+              </label>}
+              {unitType !== 'national' && <label className="space-y-1 text-sm font-medium">Parent unit
                 <select value={parentId} onChange={(event) => setParentId(event.target.value)} required className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
                   <option value="">Select {UNIT_LABELS[PARENT_TYPE[unitType] ?? 'national'].toLowerCase()}</option>
                   {parentOptions.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}{unit.code ? ` · ${unit.code}` : ''}</option>)}
@@ -238,7 +251,11 @@ export const OrganizationWorkspace: React.FC = () => {
           </form>
         )}
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">\n          {UNIT_ORDER.map((type) => <div key={type} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-slate-500">{UNIT_LABELS[type]}</p><p className="mt-1 text-2xl font-bold text-slate-900">{units.filter((unit) => unit.unit_type === type).length}</p></div>)}\n        </section>\n\n        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {UNIT_ORDER.map((type) => <div key={type} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-medium text-slate-500">{UNIT_LABELS[type]}</p><p className="mt-1 text-2xl font-bold text-slate-900">{units.filter((unit) => unit.unit_type === type).length}</p></div>)}
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <div><h2 className="font-semibold">Organizational units</h2><p className="text-xs text-slate-500">{units.length} units · server-backed records</p></div>
             {loading && <Loader2 className="animate-spin text-slate-500" size={18} />}
