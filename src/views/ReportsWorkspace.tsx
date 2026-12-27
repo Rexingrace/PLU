@@ -9,11 +9,11 @@ type EventRow={status:string;starts_at:string|null};
 type MilestoneRow={status:string;due_date:string|null};
 const csvCell=(value:unknown)=>{
   const text=String(value??'');
-  const safe=/^[\\u0000-\\u0020]*[=+\\-@]/.test(text)?\x27\x27+text:text;
+  const safe=/^[\u0000-\u0020]*[=+\-@]/.test(text)?"'"+text:text;
   return '"'+safe.replaceAll('"','""')+'"';
 };
 const downloadCsv=(filename:string,rows:unknown[][])=>{
-  const content='\\uFEFF'+rows.map((row)=>row.map(csvCell).join(',')).join('\\r\\n');
+  const content='\uFEFF'+rows.map((row)=>row.map(csvCell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
   const link=document.createElement('a');
   link.href=url;link.download=filename;link.style.display='none';
