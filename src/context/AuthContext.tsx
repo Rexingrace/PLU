@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, Role, Permission } from '../types';
-import { isCloudflarePreview, isSupabaseAuthConfigured } from '../lib/supabase';
+import { supabase, isCloudflarePreview, isSupabaseAuthConfigured } from '../lib/supabase';
 
 interface AuthContextType {
   user: User | null;
@@ -294,8 +294,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let active = true;
       let initialLoad = true;
       const loadProfile = async (authUser: { id: string; email?: string }) => {
-        const { supabase } = await import('../lib/supabase');
-        if (!supabase) throw new Error('Supabase is not configured.');
+        if (!supabase) throw new Error('Platform authentication is unavailable.');
         const { data, error } = await supabase.from('user_profiles')
           .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id,is_active')
           .eq('id', authUser.id).single();
@@ -309,8 +308,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       void (async () => {
         try {
-          const { supabase } = await import('../lib/supabase');
-          if (!supabase) throw new Error('Supabase is not configured.');
+          if (!supabase) throw new Error('Platform authentication is unavailable.');
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
           if (window.location.hash.includes('type=recovery')) setUser(null);
@@ -325,8 +323,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       })();
       let unsubscribe: (() => void) | undefined;
-      void import('../lib/supabase').then(({ supabase }) => {
-        if (!supabase || !active) return;
+      if (supabase && active) {
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
           if (event === 'PASSWORD_RECOVERY') { setUser(null); setIsAuthLoading(false); return; }
           if (initialLoad) return;
@@ -342,7 +339,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }, 0);
         });
         unsubscribe = () => data.subscription.unsubscribe();
-      });
+      }
       return () => { active = false; unsubscribe?.(); };
     }
     if (!API_MODE) { setIsAuthLoading(false); return; }
@@ -387,19 +384,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (username: string, pass: string, rememberMe = true) => {
     if (SUPABASE_MODE) {
       try {
-        const { supabase } = await import('../lib/supabase');
-        if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+        if (!supabase) return { success: false, error: 'Platform authentication is unavailable.' };
         const email = username.trim().toLowerCase();
-        if (!email.includes('@')) return { success: false, error: 'Enter the email address registered to your PLU account.' };
+        if (!email.includes('@')) return { success: false, error: 'Enter the official PLU account ID assigned to you.' };
         const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
         if (error) return { success: false, error: error.message };
         if (!data.user) return { success: false, error: 'Supabase did not return an authenticated user.' };
         const { data: profile, error: profileError } = await supabase.from('user_profiles')
-          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id')
+          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id,is_active')
           .eq('id', data.user.id).single();
         if (profileError || !profile) {
           await supabase.auth.signOut();
           return { success: false, error: 'Your login exists, but no accessible PLU profile is configured. Contact an administrator.' };
+        }
+        if (profile.is_active !== true) {
+          await supabase.auth.signOut();
+          return { success: false, error: 'Account access is inactive.' };
         }
         setUser(parseSupabaseProfile({ ...profile, email: profile.email ?? data.user.email ?? '' }));
         return { success: true };
@@ -442,8 +442,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     if (SUPABASE_MODE) {
-      const { supabase } = await import('../lib/supabase');
-      if (!supabase) return { success: false, error: 'Supabase is not configured.' };
+      if (!supabase) return { success: false, error: 'Platform authentication is unavailable.' };
       const { error } = await supabase.auth.signOut();
       if (error) return { success: false, error: error.message };
       setUser(null); return { success: true };
