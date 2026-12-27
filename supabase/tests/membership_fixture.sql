@@ -9,6 +9,7 @@ create schema if not exists auth;
 create schema if not exists private;
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin;
 
 create or replace function auth.uid()
 returns uuid language sql stable
@@ -130,7 +131,7 @@ for insert to authenticated with check (true);
 create policy "members updated by authorized reviewers" on public.members
 for update to authenticated using (true) with check (true);
 
-grant usage on schema public, auth to authenticated, anon;
+grant usage on schema public, auth, private to authenticated, anon, service_role;
 grant execute on function auth.uid() to authenticated, anon;
 grant execute on function auth.jwt() to authenticated, anon;
 grant select on public.user_profiles, public.membership_applications, public.people, public.members to authenticated;
