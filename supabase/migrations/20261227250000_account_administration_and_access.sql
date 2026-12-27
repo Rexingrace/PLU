@@ -114,6 +114,35 @@ revoke all on function private.has_role(text[]) from public,anon;
 grant execute on function private.jwt_role() to authenticated,service_role;
 grant execute on function private.has_role(text[]) to authenticated,service_role;
 
+create or replace function private.can_review_membership_scope(
+  p_region text,
+  p_district text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select exists (
+    select 1 from public.user_profiles p
+    where p.id=(select auth.uid()) and p.is_active is true
+      and (
+        p.role in ('administrator','super_administrator','secretary','leadership')
+        or (
+          p.role='district'
+          and (
+            (p.scope_type='district' and p.scope_id=p_district)
+            or (p.scope_type='region' and p.scope_id=p_region)
+          )
+        )
+      )
+  )
+$function$;
+revoke all on function private.can_review_membership_scope(text,text) from public,anon;
+grant execute on function private.can_review_membership_scope(text,text) to authenticated,service_role;
+
+
 -- Keep legacy profile/owner policies from bypassing the active-account boundary.
 create or replace function private.can_access_record(
   record_region text,
@@ -158,7 +187,7 @@ using (
   private.is_active_user()
   and (
     applicant_user_id=(select auth.uid())
-    or private.has_role(array['administrator','secretary','mobilizer','district','finance','leadership'])
+    or private.can_review_membership_scope(region,district)
   )
 );
 
@@ -172,14 +201,7 @@ using (
     where a.person_id=people.id
       and (
         a.applicant_user_id=(select auth.uid())
-        or exists (
-          select 1 from public.user_profiles up
-          where up.id=(select auth.uid()) and up.is_active is true
-            and (
-              up.role in ('administrator','super_administrator','secretary','leadership')
-              or (up.role='district' and up.scope_type='district' and up.scope_id=a.district)
-            )
-        )
+        or private.can_review_membership_scope(a.region,a.district)
       )
   )
 );
