@@ -86,3 +86,27 @@ test("replaces the frontend placeholder bearer token for anonymous requests", as
     globalThis.fetch = originalFetch;
   }
 });
+
+test("returns a provider-neutral error without logging credentials", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  let logged = "";
+  globalThis.fetch = async () => { throw new Error("sensitive upstream detail"); };
+  console.error = (message) => { logged += String(message); };
+  try {
+    const response = await worker.fetch(
+      new Request("https://plu.pprms.workers.dev/api/supabase/rest/v1/private_table", {
+        headers: { authorization: "Bearer sensitive-user-token" },
+      }),
+      env,
+    );
+    const body = await response.text();
+    assert.equal(response.status, 502);
+    assert.match(body, /temporarily unavailable/);
+    assert.doesNotMatch(body, /sensitive upstream detail|supabase/i);
+    assert.doesNotMatch(logged, /sensitive upstream detail|sensitive-user-token|publishable-key/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});
