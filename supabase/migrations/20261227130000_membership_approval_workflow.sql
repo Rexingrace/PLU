@@ -25,7 +25,7 @@ begin
     raise exception 'Authentication required' using errcode = '28000';
   end if;
 
-  if v_role not in ('administrator', 'secretary', 'district') then
+  if coalesce(v_role, '') not in ('administrator', 'secretary', 'district') then
     raise exception 'You are not authorized to approve membership applications' using errcode = '42501';
   end if;
 
