@@ -172,7 +172,7 @@ using (
 )
 with check (
   (unit_id is not null and private.can_manage_org_unit(unit_id))
-  or (unit_id is null and private.has_role(array['administrator','secretary']))
+  or (unit_id is null and exists (select 1 from public.user_profiles p where p.id=(select auth.uid()) and p.role in ('administrator','secretary')))
 );
 
 create policy "role applications visible to applicant or scoped reviewers"
