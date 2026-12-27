@@ -68,4 +68,15 @@ begin
 end
 $location_audit$;
 
+do $private_table_access$
+begin
+  if has_table_privilege('authenticated','public.member_location_shares','SELECT')
+     or has_table_privilege('authenticated','public.member_location_shares','INSERT')
+     or has_table_privilege('authenticated','public.member_location_shares','UPDATE')
+     or has_table_privilege('authenticated','public.member_location_shares','DELETE') then
+    raise exception 'Authenticated users must not access member_location_shares directly';
+  end if;
+end
+$private_table_access$;
+
 select 'location sharing tests passed' as result;
