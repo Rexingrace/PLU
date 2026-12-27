@@ -14,6 +14,8 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
+      - 'worker/**'
+      - 'wrangler.jsonc'
       - '.github/workflows/membership-db.yml'
   workflow_dispatch:
 
