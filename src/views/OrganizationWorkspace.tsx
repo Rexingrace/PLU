@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, Edit3, Loader2, Plus, RefreshCw, Save, Search, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { OrganizationGovernanceWorkspace } from './OrganizationGovernanceWorkspace';
 
 type UnitType = 'national' | 'region' | 'district' | 'county' | 'constituency' | 'subcounty' | 'municipality' | 'parish' | 'ward' | 'village' | 'diaspora_continent' | 'diaspora_country' | 'diaspora_region' | 'diaspora_city' | 'diaspora_chapter';
 type OrgUnit = {
@@ -80,6 +81,7 @@ export const OrganizationWorkspace: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [countryCode, setCountryCode] = useState('UG');
+  const [activeSection, setActiveSection] = useState<'hierarchy' | 'governance'>('hierarchy');
 
   const loadUnits = useCallback(async () => {
     if (!supabase) {
@@ -211,6 +213,11 @@ export const OrganizationWorkspace: React.FC = () => {
           </div>
         </header>
 
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button type="button" onClick={() => setActiveSection('hierarchy')} className={activeSection === 'hierarchy' ? 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100'}>Geographic hierarchy</button>
+          <button type="button" onClick={() => setActiveSection('governance')} className={activeSection === 'governance' ? 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white' : 'rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100'}>Offices & governance</button>
+        </div>
+        {activeSection === 'governance' ? <OrganizationGovernanceWorkspace /> : <>
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
         {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
 
@@ -295,6 +302,7 @@ export const OrganizationWorkspace: React.FC = () => {
 
         {!canManage && <p className="text-xs text-slate-500">You have read-only access. Organizational changes require an administrator.</p>}
         <p className="text-xs text-slate-500">Uganda and diaspora structures are managed independently. Database rules validate each parent-child relationship, prevent hierarchy cycles and preserve active descendants. Historical transfers and appointments are maintained separately from a person's canonical identity.</p>
+        </>
       </div>
     </main>
   );
