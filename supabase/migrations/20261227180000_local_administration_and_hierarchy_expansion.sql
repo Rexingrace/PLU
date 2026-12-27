@@ -50,7 +50,9 @@ revoke all on function private.can_view_delegated_profile(uuid) from public,anon
 grant execute on function private.can_view_delegated_profile(uuid) to authenticated,service_role;
 
 -- Extend the parent/child matrix to all supported Uganda and diaspora unit types.
-create or replace function private.expected_org_parent(p_unit_type text)
+drop function if exists private.expected_org_parent(text);
+
+create function private.expected_org_parent(p_unit_type text)
 returns text[]
 language sql
 immutable
@@ -132,7 +134,7 @@ begin
     if exists (
       select 1 from public.org_units child
       where child.parent_id=new.id
-        and not (child.unit_type=any(private.expected_org_parent(child.unit_type)))
+        and not (new.unit_type=any(private.expected_org_parent(child.unit_type)))
     ) then
       raise exception 'This change would invalidate an existing child unit' using errcode='23514';
     end if;
