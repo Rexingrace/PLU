@@ -70,7 +70,7 @@ begin
  select count(*) into v_apps from public.membership_applications;
  select count(*) into v_people from public.people;
  if v_apps <> 1 or v_people <> 1 then raise exception 'Applicant can see records outside their own account'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 do $$
 declare v_apps int; v_people int;
@@ -78,7 +78,7 @@ begin
  select count(*) into v_apps from public.membership_applications;
  select count(*) into v_people from public.people;
  if v_apps <> 2 or v_people <> 2 then raise exception 'In-scope district reviewer cannot see the complete district queue'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 do $$
 declare v_apps int; v_people int;
@@ -86,7 +86,7 @@ begin
  select count(*) into v_apps from public.membership_applications;
  select count(*) into v_people from public.people;
  if v_apps <> 0 or v_people <> 0 then raise exception 'Out-of-scope district reviewer can see another district records'; end if;
-end $;
+end $$;
 reset role;
 
 -- Reviewer cannot approve their own application; assigned district reviewer can approve in-scope.
@@ -145,7 +145,13 @@ end $$;
 reset role;
 do $$
 begin
- if has_table_privilege('authenticated','public.membership_applications','INSERT') or has_table_privilege('authenticated','public.membership_applications','UPDATE') then\n   raise exception 'Authenticated clients can bypass membership application RPC writes';\n end if;\n if has_table_privilege('authenticated','public.people','INSERT') or has_table_privilege('authenticated','public.members','INSERT') then\n   raise exception 'Authenticated clients can directly create people or members';\n end if;\n if has_function_privilege('anon','public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text)','EXECUTE') then
+ if has_table_privilege('authenticated','public.membership_applications','INSERT') or has_table_privilege('authenticated','public.membership_applications','UPDATE') then
+   raise exception 'Authenticated clients can bypass membership application RPC writes';
+ end if;
+ if has_table_privilege('authenticated','public.people','INSERT') or has_table_privilege('authenticated','public.members','INSERT') then
+   raise exception 'Authenticated clients can directly create people or members';
+ end if;
+ if has_function_privilege('anon','public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text)','EXECUTE') then
    raise exception 'Anonymous role can execute registration RPC';
  end if;
  if has_function_privilege('anon','public.approve_membership_application(uuid,text)','EXECUTE') then
