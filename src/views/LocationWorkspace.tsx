@@ -15,7 +15,7 @@ type LocationRow = {
 };
 
 const LOCATION_CONSENT = 'plu-location-consent-v1';
-const CAN_VIEW_LOCATIONS = ['District Officer', 'Admin', 'Super Admin', 'Secretary', 'Leadership'];
+const CAN_VIEW_LOCATIONS = ['District Officer', 'Admin', 'Super Admin', 'Secretary', 'National Leadership'];
 
 export const LocationWorkspace: React.FC = () => {
   const { user } = useAuth();
