@@ -144,7 +144,7 @@ const API_ROLES: Role[] = [
 const API_PERMISSIONS = [...new Set(Object.values(ROLE_PERMISSIONS).flat())];
 
 const SUPABASE_ROLE_MAP: Record<string, Role> = {
-  administrator: 'Admin', secretary: 'Secretary', mobilizer: 'Mobilizer',
+  super_administrator: 'Super Admin', administrator: 'Admin', secretary: 'Secretary', mobilizer: 'Mobilizer',
   district: 'District Officer', finance: 'Finance Officer', member: 'Member',
   leadership: 'National Leadership',
 };
@@ -296,10 +296,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { supabase } = await import('../lib/supabase');
         if (!supabase) throw new Error('Supabase is not configured.');
         const { data, error } = await supabase.from('user_profiles')
-          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id')
+          .select('id,email,display_name,phone,avatar_path,role,scope_type,scope_id,is_active')
           .eq('id', authUser.id).single();
         if (error) throw error;
         if (!data) throw new Error('No PLU profile is linked to this account.');
+        if (data.is_active !== true) {
+          await supabase.auth.signOut();
+          throw new Error('Account access is inactive.');
+        }
         return parseSupabaseProfile({ ...data, email: data.email ?? authUser.email ?? '' });
       };
       void (async () => {
