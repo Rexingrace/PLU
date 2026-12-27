@@ -71,7 +71,7 @@ begin
      or p_original_filename is null or length(trim(p_original_filename)) not between 1 and 180
      or coalesce(p_mime_type,'') not in ('application/pdf','image/jpeg','image/png','image/webp')
      or p_size_bytes is null or p_size_bytes<1 or p_size_bytes>10485760
-     or p_document_type is null or length(trim(p_document_type)) not between 2 and 64 then
+     or coalesce(p_document_type,'') not in ('identity_document','membership_form','profile_photo','student_proof','proof_of_address','appointment_letter','official_letter','other') then
     raise exception 'Invalid document details' using errcode='22023';
   end if;
 
@@ -197,6 +197,6 @@ using (
   and (storage.foldername(name))[1]=(select auth.uid())::text
   and not exists (
     select 1 from public.documents d
-    where d.bucket_id='plu-private-documents' and d.storage_path=storage.objects.name
+    where d.bucket_id='plu-private-documents' and d.storage_path=name
   )
 );
