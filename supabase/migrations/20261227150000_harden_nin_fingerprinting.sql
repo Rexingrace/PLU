@@ -1,4 +1,4 @@
-drop function if exists public.submit_membership_application(text,text,text,text,date,text,text,text,text,text,text);
+drop function if exists public.submit_membership_application(text,text,text,text,text,date,text,text,text,text,text,text);
 create function public.submit_membership_application(
   p_full_name text,
   p_nin text,
