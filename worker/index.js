@@ -55,6 +55,9 @@ export default {
     const upstreamUrl = new URL(upstreamPath + requestUrl.search, upstreamBase);
     const headers = new Headers(request.headers);
     headers.set("apikey", env.SUPABASE_PUBLISHABLE_KEY);
+    if (!headers.has("authorization") || headers.get("authorization") === "Bearer plu-cloudflare-proxy") {
+      headers.set("authorization", `Bearer ${env.SUPABASE_PUBLISHABLE_KEY}`);
+    }
     headers.delete("host");
     headers.delete("content-length");
 
