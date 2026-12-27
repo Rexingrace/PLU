@@ -10,20 +10,33 @@ as $function$
   select exists (
     select 1
     from public.user_profiles actor
-    join public.members member_record on member_record.owner_user_id=p_user_id
-    join public.org_units district_unit
-      on district_unit.unit_type='district'
-      and (
-        member_record.district=district_unit.name
-        or member_record.district=district_unit.code
-      )
+    join public.user_profiles target on target.id=p_user_id
     where actor.id=(select auth.uid())
       and actor.is_active is true
       and actor.role='district'
-      and private.can_manage_org_unit(district_unit.id)
+      and target.role in ('member','mobilizer')
+      and (
+        exists (
+          select 1
+          from public.org_units scoped_unit
+          where target.scope_id=scoped_unit.id::text
+            and private.can_manage_org_unit(scoped_unit.id)
+        )
+        or exists (
+          select 1
+          from public.members member_record
+          join public.org_units district_unit
+            on district_unit.unit_type='district'
+            and (
+              member_record.district=district_unit.name
+              or member_record.district=district_unit.code
+            )
+          where member_record.owner_user_id=target.id
+            and private.can_manage_org_unit(district_unit.id)
+        )
+      )
   )
 $function$;
-
 revoke all on function private.can_view_delegated_profile(uuid) from public,anon;
 grant execute on function private.can_view_delegated_profile(uuid) to authenticated,service_role;
 
@@ -34,16 +47,7 @@ for select
 to authenticated
 using (
   private.is_active_user()
-  and user_profiles.role in ('member','mobilizer')
-  and (
-    exists (
-      select 1
-      from public.org_units scoped_unit
-      where user_profiles.scope_id = scoped_unit.id::text
-        and private.can_manage_org_unit(scoped_unit.id)
-    )
-    or private.can_view_delegated_profile(user_profiles.id)
-  )
+  and private.can_view_delegated_profile(user_profiles.id)
 );
 
 create or replace function public.admin_set_scoped_user_role(
