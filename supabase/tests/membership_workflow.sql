@@ -6,7 +6,9 @@ insert into public.user_profiles(id,email,display_name,role,scope_type,scope_id)
 ('10000000-0000-4000-8000-000000000002','reviewer@test.invalid','Reviewer','district','district','Kampala'),
 ('10000000-0000-4000-8000-000000000003','outsider@test.invalid','Outside reviewer','district','district','Wakiso'),
 ('10000000-0000-4000-8000-000000000004','admin@test.invalid','Administrator','administrator',null,null),
-('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala');
+('10000000-0000-4000-8000-000000000005','second-registrar@test.invalid','Second Registrar','mobilizer','district','Kampala'),
+('10000000-0000-4000-8000-000000000008','superadmin@test.invalid','Super Administrator','super_administrator',null,null)
+on conflict (id) do nothing;
 
 -- Registrar submits a valid application.
 set role authenticated;
@@ -48,14 +50,17 @@ end $$;
 
 -- Same phone, different NIN is accepted only into manual review.
 do $$
-declare v_status text;
+declare v_status text; v_details jsonb;
 begin
  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',false);
- select duplicate_status into v_status
+ select duplicate_status,duplicate_details into v_status,v_details
  from public.submit_membership_application(
   'Second Synthetic Applicant','CF123456789012','+256700000001',null,null,'Female',null,'Central','Kampala','CI fixture','idem-key-000000000003'
  );
  if v_status <> 'Possible Match' then raise exception 'Phone collision was not routed to manual review'; end if;
+ if v_details::text ~ 'person_id|Synthetic Test Applicant' then
+   raise exception 'Phone collision response exposed a matching applicant identity';
+ end if;
  if not exists(select 1 from public.membership_applications where idempotency_key='idem-key-000000000003' and status='under_review') then
    raise exception 'Phone collision application is not under_review';
  end if;

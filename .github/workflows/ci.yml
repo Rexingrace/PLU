@@ -2,11 +2,11 @@ name: PLU CI
 
 on:
   push:
-    branches: [Plu.re, main]
-    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
+    branches: [Plu.re, main, feat/membership-approval-workflow, feat/full-pprms-platform]
+    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'worker/**', 'wrangler.jsonc', '.github/workflows/ci.yml', 'vite.config.ts', 'tsconfig.json']
   pull_request:
-    branches: [Plu.re, main]
-    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'vite.config.ts', 'tsconfig.json']
+    branches: [Plu.re, main, feat/membership-approval-workflow]
+    paths: ['package.json', 'package-lock.json', 'src/**', 'backend/**', 'worker/**', 'wrangler.jsonc', '.github/workflows/ci.yml', 'vite.config.ts', 'tsconfig.json']
 
 permissions:
   contents: read
@@ -25,10 +25,20 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install locked dependencies
-        run: npm install --package-lock-only --ignore-scripts && npm ci
+        run: npm ci
+      - name: Audit dependency tree
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via})); console.log('summary',JSON.stringify(a.metadata?.vulnerabilities||{}))"
+      - name: Enforce dependency security baseline
+        run: npm audit --audit-level=high
       - name: Type-check frontend and backend
         run: npm run lint
       - name: Run backend unit tests
         run: npm run test:api
+      - name: Run Cloudflare Worker gateway tests
+        run: npm run test:worker
       - name: Build production frontend and API
         run: npm run build
+      - name: Validate Cloudflare Worker configuration
+        run: npx --yes wrangler@4.177.0 deploy --dry-run

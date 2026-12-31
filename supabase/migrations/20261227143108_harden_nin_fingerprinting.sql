@@ -32,6 +32,7 @@ declare
   v_nin text := upper(regexp_replace(coalesce(p_nin,''), '\s+', '', 'g'));
   v_nin_secret text;
   v_nin_hash text;
+  v_normalized_phone text := regexp_replace(coalesce(p_phone,''),'[^0-9]','','g');
 begin
   if v_user_id is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -88,7 +89,8 @@ begin
     raise exception 'You may only register applicants in your assigned district' using errcode = '42501';
   end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_nin_hash, 0));
+  perform pg_advisory_xact_lock(hashtextextended('nin:' || v_nin_hash, 0));
+  perform pg_advisory_xact_lock(hashtextextended('phone:' || v_normalized_phone, 0));
 
   select a.id, a.application_number
     into v_application_id, v_application_number
@@ -106,11 +108,10 @@ begin
     return;
   end if;
 
-  select coalesce(jsonb_agg(jsonb_build_object('type','PHONE','person_id',p.id,'name',p.full_name)), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('type','PHONE','message','A phone number match requires authorized manual review.')), '[]'::jsonb)
     into v_phone_matches
   from public.people p
-  where regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') =
-        regexp_replace(coalesce(p_phone,''),'[^0-9]','','g');
+  where regexp_replace(coalesce(p.phone,''),'[^0-9]','','g') = v_normalized_phone;
 
   insert into public.people (
     full_name, email, phone, date_of_birth, gender, address, region, district,

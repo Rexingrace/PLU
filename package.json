@@ -11,6 +11,7 @@
     "provision:user": "tsx backend/src/provision-user.ts",
     "start:api": "node backend/dist/server.js",
     "test:api": "tsx --test backend/test/auth.test.ts",
+    "test:worker": "node --test worker/index.test.js",
     "preview": "vite preview",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true }); require('node:fs').rmSync('backend/dist', { recursive: true, force: true })\"",
     "lint": "tsc --noEmit && tsc -p backend/tsconfig.json --noEmit"

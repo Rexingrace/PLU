@@ -2,16 +2,20 @@ name: PLU membership database tests
 
 on:
   pull_request:
-    branches: [main, Plu.re]
+    branches: [main, Plu.re, feat/membership-approval-workflow]
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
+      - 'worker/**'
+      - 'wrangler.jsonc'
       - '.github/workflows/membership-db.yml'
   push:
-    branches: [feat/membership-approval-workflow]
+    branches: [feat/membership-approval-workflow, feat/full-pprms-platform]
     paths:
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
+      - 'worker/**'
+      - 'wrangler.jsonc'
       - '.github/workflows/membership-db.yml'
   workflow_dispatch:
 
@@ -47,11 +51,70 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227130000_membership_approval_workflow.sql
-          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227140000_membership_registration_and_review.sql
-          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227150000_harden_nin_fingerprinting.sql
-          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227160000_lockdown_membership_table_writes.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143044_membership_approval_workflow.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143059_membership_registration_and_review.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143108_harden_nin_fingerprinting.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143116_lockdown_membership_table_writes.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143124_organization_hierarchy_integrity.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143133_communications_workflow.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143141_expand_geographic_hierarchy.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143149_organizational_governance.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143158_finance_ledger_workflow.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143207_private_document_workflow.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143216_recruitment_workflows.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143225_programmes_events_meetings.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143234_account_administration_and_access.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227143901_active_session_policy_hardening.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231910_scoped_delegated_administration.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231926_local_administration_and_hierarchy_expansion.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231934_grant_local_org_unit_update_rpc.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227231949_consent_based_scoped_location_sharing.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227232745_public_programme_event_feed.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227233051_enforce_public_event_publication_boundary.sql
+          psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261227233405_restrict_direct_member_location_table_access.sql
+      - name: Run organization hierarchy integrity tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/organization_hierarchy.sql
       - name: Run membership authorization and workflow tests
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/membership_workflow.sql
+      - name: Run organizational governance tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/organizational_governance.sql
+      - name: Run finance workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/finance_workflow.sql
+      - name: Run private document workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/private_document_workflow.sql
+      - name: Run recruitment workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/recruitment_workflow.sql
+      - name: Run programmes events and meetings tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/programmes_events_meetings.sql
+      - name: Run account administration tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/account_administration.sql
+      - name: Run communications workflow tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/communications_workflow.sql
+      - name: Run consent-based location sharing tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/location_sharing.sql
+      - name: Run public programme event feed tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d plu_test -v ON_ERROR_STOP=1 -f supabase/tests/public_programme_event_feed.sql
+
+# Expanded local-administration and consent-based location checks are part of the production-readiness gate.
