@@ -50,56 +50,24 @@ export const ProfilePictureUploadModal: React.FC<ProfilePictureUploadModalProps>
   // Process and optimize image file to base64 Data URL
   const handleFileProcess = async (file: File) => {
     setErrorMsg(null);
-
-    // Validate type
-    if (!file.type.match(/^image\/(jpeg|jpg|png|webp|gif)$/i)) {
-      setErrorMsg('Please upload a standard image file (JPEG, PNG, or WebP).');
-      return;
-    }
-
-    // Validate size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Image size exceeds 5MB. Please choose a smaller image.');
-      return;
-    }
-
-    setIsProcessing(true);
-    setSelectedFile(file);
-
+    try { await validateMediaFile(file, { maxBytes: MEMBER_PHOTO_MAX_BYTES }); }
+    catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Choose a valid JPEG, PNG or WebP image under 5 MB.'); return; }
+    setIsProcessing(true); setSelectedFile(file);
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result as string;
-
-      // Optimize image via canvas to reasonable avatar dimensions (e.g. 320x320)
+    reader.onload = (event) => {
+      const result = event.target?.result as string;
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const size = Math.min(img.width, img.height);
-        canvas.width = 320;
-        canvas.height = 320;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          // Center square crop
-          const offsetX = (img.width - size) / 2;
-          const offsetY = (img.height - size) / 2;
-          ctx.drawImage(img, offsetX, offsetY, size, size, 0, 0, 320, 320);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-          setPreviewUrl(compressedDataUrl);
-        } else {
-          setPreviewUrl(result);
-        }
+        const canvas = document.createElement('canvas'); const size = Math.min(img.width, img.height);
+        canvas.width = 320; canvas.height = 320; const ctx = canvas.getContext('2d');
+        if (ctx) { const x = (img.width - size) / 2; const y = (img.height - size) / 2; ctx.drawImage(img, x, y, size, size, 0, 0, 320, 320); setPreviewUrl(canvas.toDataURL('image/jpeg', 0.88)); }
+        else setPreviewUrl(result);
         setIsProcessing(false);
       };
-      img.onerror = () => {
-        setPreviewUrl(result);
-        setIsProcessing(false);
-      };
+      img.onerror = () => { setErrorMsg('The selected image could not be previewed.'); setIsProcessing(false); };
       img.src = result;
     };
-    reader.onerror = () => {
-      setErrorMsg('Failed to read image file.');
-      setIsProcessing(false);
-    };
+    reader.onerror = () => { setErrorMsg('Failed to read image file.'); setIsProcessing(false); };
     reader.readAsDataURL(file);
   };
 
