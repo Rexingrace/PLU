@@ -121,9 +121,8 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'verify_ledger',
     'export_data',
   ],
-  'Member': [
-    'view_dashboard',
-  ],
+  // Members receive no operational permissions. Their own-record access is enforced by database RLS.
+  'Member': [],
   'Viewer': [
     'view_dashboard',
     'view_reports',
