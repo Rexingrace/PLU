@@ -130,13 +130,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-slate-950 flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
+    <div className="plu-login-shell min-h-screen w-full flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans">
       {/* Background Patriotic Glow */}
       <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-blue-900/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Card */}
-      <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 space-y-5">
+      <div className="plu-login-card w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 space-y-5">
         {/* Back to Public link */}
         {onBackToPublic && (
           <button
@@ -152,7 +152,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onBackToPublic }) => {
         {/* Emblem & Branding */}
         <div className="text-center space-y-1.5">
           <PluLogo size={80} className="mx-auto" />
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white uppercase mt-2">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--plu-text)] uppercase mt-2">
             PLU GROUND CADRE
           </h1>
           <p className="text-xs font-bold text-amber-400 tracking-wider">
