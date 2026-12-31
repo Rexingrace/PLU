@@ -1,7 +1,7 @@
 import React,{Suspense,lazy,useEffect,useState} from 'react';
 import {
  Activity,BarChart3,Bell,BookOpen,Building2,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,
- ClipboardCheck,FileText,FolderLock,Home,Landmark,LogOut,Mail,MapPin,Menu,MessageSquare,
+ ClipboardCheck,FileText,FolderLock,Home,LogOut,Mail,MapPin,Menu,MessageSquare,
  Search,Settings,ShieldCheck,Users,UserPlus,UserRoundCog,Wallet,X,
 } from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
@@ -32,7 +32,6 @@ export const PlatformWorkspace:React.FC=()=>{
  const [search,setSearch]=useState('');
  const [logoutError,setLogoutError]=useState('');
  const [expanded,setExpanded]=useState<Record<string,boolean>>({overview:true,membership:true,organization:true,operations:true,communications:true,administration:true});
- const [appearanceOpen,setAppearanceOpen]=useState(false);
  const groups:NavGroup[]=[
   {id:'overview',label:'Overview',icon:Home,items:[
    {id:'dashboard',label:'Dashboard',module:'overview',icon:Home,permission:'view_dashboard',enabled:true},
@@ -89,8 +88,8 @@ export const PlatformWorkspace:React.FC=()=>{
  const openItem=(item:NavItem)=>{setActive(item.module);setActiveNavId(item.id);setMobileOpen(false);};
  const signOut=async()=>{setLogoutError('');const result=await logout();if(!result.success)setLogoutError('Unable to sign out. Please try again.');};
  const initials=(user?.name||'PLU').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
- return <div className="min-h-screen bg-[#F4F6F8] text-slate-900">
-  <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-3 shadow-sm sm:px-5 lg:px-7">
+ return <div className="min-h-screen bg-[#F4F6F8] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+  <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:px-5 lg:px-7">
    <div className="flex min-w-0 items-center gap-3">
     <button type="button" onClick={()=>setMobileOpen(true)} aria-label="Open navigation" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={21}/></button>
     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#17365D] text-[#FFED03]"><Building2 size={21}/></div>
@@ -100,7 +99,7 @@ export const PlatformWorkspace:React.FC=()=>{
    </div>
    <div className="flex items-center gap-2 sm:gap-3">
     <label className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 md:flex"><Search size={15} className="text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a module…" aria-label="Search navigation" className="w-36 bg-transparent text-xs outline-none placeholder:text-slate-400 lg:w-48"/></label>
-    {!isMember&&<><button type="button" title="Notifications" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[0])} className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><Bell size={19}/></button>
+    {!isMember&&import.meta.env.VITE_ENABLE_COMMUNICATIONS==='true'&&hasPermission('view_dashboard')&&<><button type="button" title="Notifications" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[0])} className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><Bell size={19}/></button>
     <button type="button" title="Messages" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[1])} className="rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><MessageSquare size={19}/></button></>}
     <div className="hidden h-8 w-px bg-slate-200 sm:block"/>
     <div className="hidden text-right sm:block"><p className="max-w-40 truncate text-xs font-semibold text-slate-800">{user?.name}</p><p className="text-[10px] text-slate-500">{user?.role}</p></div>
