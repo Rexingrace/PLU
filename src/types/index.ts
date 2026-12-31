@@ -44,6 +44,7 @@ export interface User {
   scopeType?: string;
   scopeId?: string;
   avatarUrl?: string;
+  avatarPath?: string;
   phone?: string;
 }
 
