@@ -8,6 +8,9 @@
   button,input,select,textarea { font:inherit; } img { max-width:100%; }
 }
 .plu-app-surface { background:var(--plu-bg)!important; color:var(--plu-text)!important; }
+.plu-login-shell { background:var(--plu-bg); color:var(--plu-text); }
+.plu-login-card { background:var(--plu-surface); border:1px solid var(--plu-border); }
+@media (prefers-color-scheme: light) { .plu-login-shell .text-slate-400 { color:var(--plu-muted)!important; } .plu-login-shell .text-slate-500 { color:var(--plu-muted)!important; } }
 .plu-panel { background:var(--plu-surface)!important; border-color:var(--plu-border)!important; }
 .plu-muted { color:var(--plu-muted)!important; } .plu-brand-accent { color:var(--plu-yellow)!important; }
 .plu-brand-focus:focus-visible { outline:2px solid var(--plu-blue); outline-offset:2px; }
