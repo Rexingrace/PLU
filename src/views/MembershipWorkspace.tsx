@@ -53,7 +53,9 @@ export const MembershipWorkspace: React.FC = () => {
     setError('');
     const select = canReview
       ? 'id,application_number,status,region,district,submitted_at,created_at,reviewer_notes,person:people!membership_applications_person_id_fkey(full_name,phone,email,nin_last4)'
-      : 'id,application_number,status,region,district,submitted_at,created_at,reviewer_notes';
+      : isMember
+        ? 'id,application_number,status,submitted_at,created_at'
+        : 'id,application_number,status,region,district,submitted_at,created_at';
     const { data, error: queryError } = await supabase
       .from('membership_applications')
       .select(select)
@@ -62,7 +64,7 @@ export const MembershipWorkspace: React.FC = () => {
     if (queryError) setError('We could not load membership records. Please try again.');
     else setRows((data || []) as unknown as ApplicationRow[]);
     setLoading(false);
-  }, [canReview]);
+  }, [canReview, isMember]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
