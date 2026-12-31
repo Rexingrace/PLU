@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ClipboardList, Loader2, LogOut, RefreshCw, ShieldCheck, UserPlus, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Loader2, RefreshCw, ShieldCheck, UserPlus, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
@@ -21,7 +21,8 @@ type ApplicationRow = {
 };
 
 export const MembershipWorkspace: React.FC = () => {
-  const { user, hasPermission, logout } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isMember = user?.role === 'Member';
   const canRegister = hasPermission('register_members') && import.meta.env.VITE_ENABLE_MEMBERSHIP === 'true';
   const canReview = (hasPermission('approve_members') || user?.role === 'Admin') && import.meta.env.VITE_ENABLE_MEMBERSHIP === 'true';
   const [rows, setRows] = useState<ApplicationRow[]>([]);
@@ -146,34 +147,19 @@ export const MembershipWorkspace: React.FC = () => {
     }
   };
 
-  const signOut = async () => {
-    const result = await logout();
-    if (!result.success) setError('Unable to sign out. Please try again.');
-  };
-
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white px-4 py-4 sm:px-8 flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-amber-400">PLU PPRMS</p>
-          <h1 className="text-xl font-bold">Membership Operations</h1>
-          <p className="text-xs text-slate-500">{user?.name} · {user?.role} · {user?.scopeType || 'Assigned scope'}</p>
-        </div>
-        <button onClick={() => void signOut()} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800">
-          <LogOut size={16} /> Sign out
-        </button>
-      </header>
-
-      <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
-        <div className="rounded-xl border border-amber-900/60 bg-amber-950/30 p-4 text-sm text-amber-100">
-          Membership is the only operational module enabled in this release. Finance, communications, verification and other modules remain disabled pending their own implementation and security review.
-        </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">PLU PPRMS · Membership</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{isMember ? 'My membership' : 'Membership operations'}</h1>
+        <p className="mt-1 text-sm text-slate-500">{isMember ? 'View the progress of your membership applications.' : 'Registration, verification and membership application review.'}</p>
+      </div>
 
         {error && <div role="alert" className="rounded-lg border border-red-800 bg-red-950/50 p-3 text-sm text-red-200">{error}</div>}
         {notice && <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-950/40 p-3 text-sm text-emerald-200">{notice}</div>}
         {duplicate && <div role="alert" className="rounded-lg border border-amber-700 bg-amber-950/50 p-3 text-sm text-amber-200">{duplicate}</div>}
 
-        {canRegister && (
+        {!isMember && canRegister && (
           <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
             <div className="mb-5 flex items-center gap-3">
               <UserPlus className="text-amber-400" />
@@ -197,15 +183,14 @@ export const MembershipWorkspace: React.FC = () => {
 
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3"><ClipboardList className="text-amber-400" /><div><h2 className="font-semibold">{canReview ? 'Reviewer queue' : 'My applications'}</h2><p className="text-xs text-slate-400">Server-backed records · maximum 100 most recent</p></div></div>
+            <div className="flex items-center gap-3"><ClipboardList className="text-amber-400" /><div><h2 className="font-semibold">{canReview ? 'Reviewer queue' : 'My applications'}</h2><p className="text-xs text-slate-400">{isMember ? 'Your private membership records' : 'Server-backed records · maximum 100 most recent'}</p></div></div>
             <button onClick={() => void refresh()} disabled={loading || busy} className="rounded-lg border border-slate-700 p-2 hover:bg-slate-800" aria-label="Refresh applications"><RefreshCw size={16} /></button>
           </div>
           {loading ? <p className="py-8 text-center text-sm text-slate-400">Loading applications…</p> :
             rows.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No membership applications found.</p> :
-            <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="p-2">Application</th><th className="p-2">Applicant</th><th className="p-2">District</th><th className="p-2">Submitted</th><th className="p-2">Status</th>{canReview && <th className="p-2">Actions</th>}</tr></thead><tbody className="divide-y divide-slate-800">{rows.map((row) => <tr key={row.id}><td className="p-2 font-mono text-amber-300">{row.application_number || row.id.slice(0,8)}</td><td className="p-2">{row.person?.full_name || 'Applicant'}{row.person?.nin_last4 && <span className="block text-xs text-slate-500">NIN •••• {row.person.nin_last4}</span>}</td><td className="p-2">{row.district || '—'}</td><td className="p-2">{row.submitted_at ? new Date(row.submitted_at).toLocaleDateString() : new Date(row.created_at).toLocaleDateString()}</td><td className="p-2"><span className="rounded-full border border-slate-700 px-2 py-1 text-xs">{row.status}</span></td>{canReview && <td className="p-2"><div className="flex flex-wrap gap-2">{row.status !== 'approved' && row.status !== 'rejected' && <><button disabled={busy} onClick={() => void decide(row,'approve')} title="Approve application" className="rounded-md bg-emerald-800 px-2 py-1 text-xs hover:bg-emerald-700"><CheckCircle2 size={14} /></button><button disabled={busy} onClick={() => void decide(row,'under_review')} title="Move to review" className="rounded-md bg-amber-800 px-2 py-1 text-xs hover:bg-amber-700"><ShieldCheck size={14} /></button><button disabled={busy} onClick={() => void decide(row,'reject')} title="Reject application" className="rounded-md bg-red-900 px-2 py-1 text-xs hover:bg-red-800"><XCircle size={14} /></button></>}</div></td>}</tr>)}</tbody></table></div>}
+            <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="p-2">Application</th>{!isMember && <><th className="p-2">Applicant</th><th className="p-2">District</th></>}<th className="p-2">Submitted</th><th className="p-2">Status</th>{canReview && <th className="p-2">Actions</th>}</tr></thead><tbody className="divide-y divide-slate-800">{rows.map((row) => <tr key={row.id}><td className="p-2 font-mono text-amber-300">{row.application_number || row.id.slice(0,8)}</td>{!isMember && <><td className="p-2">{row.person?.full_name || 'Applicant'}{row.person?.nin_last4 && <span className="block text-xs text-slate-500">NIN •••• {row.person.nin_last4}</span>}</td><td className="p-2">{row.district || '—'}</td></>}<td className="p-2">{row.submitted_at ? new Date(row.submitted_at).toLocaleDateString() : new Date(row.created_at).toLocaleDateString()}</td><td className="p-2"><span className="rounded-full border border-slate-700 px-2 py-1 text-xs">{row.status}</span></td>{canReview && <td className="p-2"><div className="flex flex-wrap gap-2">{row.status !== 'approved' && row.status !== 'rejected' && <><button disabled={busy} onClick={() => void decide(row,'approve')} title="Approve application" className="rounded-md bg-emerald-800 px-2 py-1 text-xs hover:bg-emerald-700"><CheckCircle2 size={14} /></button><button disabled={busy} onClick={() => void decide(row,'under_review')} title="Move to review" className="rounded-md bg-amber-800 px-2 py-1 text-xs hover:bg-amber-700"><ShieldCheck size={14} /></button><button disabled={busy} onClick={() => void decide(row,'reject')} title="Reject application" className="rounded-md bg-red-900 px-2 py-1 text-xs hover:bg-red-800"><XCircle size={14} /></button></>}</div></td>}</tr>)}</tbody></table></div>}
         </section>
-        <p className="text-xs text-slate-500">A membership number is issued only after an authorized reviewer approves an application. Duplicate identity matches are blocked; phone collisions are routed to manual review.</p>
-      </div>
-    </main>
+        {!isMember && <p className="text-xs text-slate-500">A membership number is issued only after an authorized reviewer approves an application. Duplicate identity matches are blocked; phone collisions are routed to manual review.</p>}
+    </div>
   );
 };
