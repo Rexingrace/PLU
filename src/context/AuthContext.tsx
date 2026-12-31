@@ -519,7 +519,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const uploadProfilePicture = async (image: Blob): Promise<{ success: boolean; avatarUrl?: string; error?: string }> => {
     if (!user) return { success: false, error: 'Sign in before uploading a profile photo.' };
-    if (!/^image\\/(jpeg|png|webp)$/i.test(image.type) || image.size > 5 * 1024 * 1024) return { success: false, error: 'Use a JPEG, PNG or WebP image no larger than 5 MB.' };
+    if (!/^image\/(jpeg|png|webp)$/i.test(image.type) || image.size > 5 * 1024 * 1024) return { success: false, error: 'Use a JPEG, PNG or WebP image no larger than 5 MB.' };
     if (SUPABASE_MODE) {
       try {
         const { supabase } = await import('../lib/supabase');
