@@ -74,7 +74,7 @@ const MainLayout: React.FC = () => {
     };
 
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <main className="min-h-screen plu-app-surface flex items-center justify-center p-6">
         <section className="max-w-xl rounded-2xl border border-amber-300 bg-white p-8 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900">PLU PPRMS foundation is running</h1>
           <p className="mt-3 text-sm leading-6 text-slate-700">
@@ -115,7 +115,7 @@ const MainLayout: React.FC = () => {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen plu-app-surface text-slate-900 flex flex-col font-sans">
       {/* Top Navigation Bar */}
       <Navbar
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
@@ -136,7 +136,7 @@ const MainLayout: React.FC = () => {
 
         {/* Dynamic Content View Area */}
         <main
-          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50 text-slate-900 ${
+          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 plu-app-surface text-slate-900 ${
             inspectedMember ? 'print:hidden' : ''
           }`}
         >
