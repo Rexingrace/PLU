@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCommunication } from '../../context/CommunicationContext';
+import { validateMediaFile, MEMBER_PHOTO_MAX_BYTES } from '../../utils/privateMediaStorage';
 
 interface ProfilePictureUploadModalProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export const ProfilePictureUploadModal: React.FC<ProfilePictureUploadModalProps>
     : 'PL';
 
   // Process and optimize image file to base64 Data URL
-  const handleFileProcess = (file: File) => {
+  const handleFileProcess = async (file: File) => {
     setErrorMsg(null);
 
     // Validate type
