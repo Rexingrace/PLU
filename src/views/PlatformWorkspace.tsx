@@ -75,8 +75,13 @@ export const PlatformWorkspace:React.FC=()=>{
    {id:'location-oversight',label:'Location Oversight',module:'locations',icon:MapPin,permission:'view_audit_logs',enabled:import.meta.env.VITE_ENABLE_LOCATION_SHARING==='true'},
   ]},
  ];
- const filteredGroups=useMemo(()=>groups.map(g=>({...g,items:g.items.filter(i=>i.enabled&&(!i.permission||hasPermission(i.permission))&&(i.label.toLowerCase().includes(search.toLowerCase())||g.label.toLowerCase().includes(search.toLowerCase())))})).filter(g=>g.items.length>0),[search,user?.role,user?.scopeId]);
- const current=groups.flatMap(g=>g.items.map(i=>({...i,group:g.label}))).find(i=>i.module===active&&i.enabled&&(!i.permission||hasPermission(i.permission)))??groups[0].items[0];
+ const isMember=user?.role==='Member';
+ const memberGroup:NavGroup={id:'membership',label:'Membership',icon:Users,items:[{id:'my-applications',label:'My applications',module:'membership',icon:ClipboardCheck,enabled:true}]};
+ const filteredGroups=useMemo(()=>{
+  if(isMember) return search.trim() && !'membership my applications'.includes(search.toLowerCase()) ? [] : [memberGroup];
+  return groups.map(g=>({...g,items:g.items.filter(i=>i.enabled&&(!i.permission||hasPermission(i.permission))&&(i.label.toLowerCase().includes(search.toLowerCase())||g.label.toLowerCase().includes(search.toLowerCase())))})).filter(g=>g.items.length>0);
+ },[search,user?.role,user?.scopeId]);
+ const current=isMember?{...memberGroup.items[0],group:'Membership'}:groups.flatMap(g=>g.items.map(i=>({...i,group:g.label}))).find(i=>i.module===active&&i.enabled&&(!i.permission||hasPermission(i.permission)))??groups[0].items[0];
  const openItem=(item:NavItem)=>{setActive(item.module);setMobileOpen(false);};
  const signOut=async()=>{setLogoutError('');const result=await logout();if(!result.success)setLogoutError('Unable to sign out. Please try again.');};
  const initials=(user?.name||'PLU').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
@@ -91,8 +96,8 @@ export const PlatformWorkspace:React.FC=()=>{
    </div>
    <div className="flex items-center gap-2 sm:gap-3">
     <label className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 md:flex"><Search size={15} className="text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a module…" aria-label="Search navigation" className="w-36 bg-transparent text-xs outline-none placeholder:text-slate-400 lg:w-48"/></label>
-    <button type="button" title="Notifications" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[0])} className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><Bell size={19}/></button>
-    <button type="button" title="Messages" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[1])} className="rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><MessageSquare size={19}/></button>
+    {!isMember&&<><button type="button" title="Notifications" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[0])} className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><Bell size={19}/></button>
+    <button type="button" title="Messages" onClick={()=>openItem(groups.find(g=>g.id==='communications')!.items[1])} className="rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"><MessageSquare size={19}/></button></>}
     <div className="hidden h-8 w-px bg-slate-200 sm:block"/>
     <div className="hidden text-right sm:block"><p className="max-w-40 truncate text-xs font-semibold text-slate-800">{user?.name}</p><p className="text-[10px] text-slate-500">{user?.role}</p></div>
     <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#1F4E79] text-xs font-bold text-white shadow">{initials}</div>
