@@ -26,6 +26,7 @@ type NavGroup={id:string;label:string;icon:React.ElementType;items:NavItem[]};
 export const PlatformWorkspace:React.FC=()=>{
  const {user,hasPermission,logout}=useAuth();
  const [active,setActive]=useState<ModuleKey>('overview');
+ const [activeNavId,setActiveNavId]=useState('dashboard');
  const [collapsed,setCollapsed]=useState(false);
  const [mobileOpen,setMobileOpen]=useState(false);
  const [search,setSearch]=useState('');
@@ -76,14 +77,16 @@ export const PlatformWorkspace:React.FC=()=>{
   ]},
  ];
  const isMember=user?.role==='Member';
- useEffect(()=>{if(isMember&&active!=='membership')setActive('membership');},[isMember,active]);
+ useEffect(()=>{if(isMember){setActive('membership');setActiveNavId('my-applications');}},[isMember]);
  const memberGroup:NavGroup={id:'membership',label:'Membership',icon:Users,items:[{id:'my-applications',label:'My applications',module:'membership',icon:ClipboardCheck,enabled:true}]};
- const filteredGroups=useMemo(()=>{
-  if(isMember) return search.trim() && !'membership my applications'.includes(search.toLowerCase()) ? [] : [memberGroup];
-  return groups.map(g=>({...g,items:g.items.filter(i=>i.enabled&&(!i.permission||hasPermission(i.permission))&&(i.label.toLowerCase().includes(search.toLowerCase())||g.label.toLowerCase().includes(search.toLowerCase())))})).filter(g=>g.items.length>0);
- },[search,user?.role,user?.scopeId]);
- const current=isMember?{...memberGroup.items[0],group:'Membership'}:groups.flatMap(g=>g.items.map(i=>({...i,group:g.label}))).find(i=>i.module===active&&i.enabled&&(!i.permission||hasPermission(i.permission)))??groups[0].items[0];
- const openItem=(item:NavItem)=>{setActive(item.module);setMobileOpen(false);};
+ const filteredGroups=isMember
+  ? (search.trim() && !'membership my applications'.includes(search.toLowerCase()) ? [] : [memberGroup])
+  : groups.map(g=>({...g,items:g.items.filter(i=>i.enabled&&(!i.permission||hasPermission(i.permission))&&(i.label.toLowerCase().includes(search.toLowerCase())||g.label.toLowerCase().includes(search.toLowerCase())))})).filter(g=>g.items.length>0);
+ const current:NavItem&{group:string}=isMember
+  ? {...memberGroup.items[0],group:'Membership'}
+  : groups.flatMap(g=>g.items.map(i=>({...i,group:g.label}))).find(i=>i.id===activeNavId&&i.enabled&&(!i.permission||hasPermission(i.permission)))
+    ?? {...groups[0].items[0],group:groups[0].label};
+ const openItem=(item:NavItem)=>{setActive(item.module);setActiveNavId(item.id);setMobileOpen(false);};
  const signOut=async()=>{setLogoutError('');const result=await logout();if(!result.success)setLogoutError('Unable to sign out. Please try again.');};
  const initials=(user?.name||'PLU').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
  return <div className="min-h-screen bg-[#F4F6F8] text-slate-900">
@@ -111,8 +114,8 @@ export const PlatformWorkspace:React.FC=()=>{
     <div className="flex items-center justify-between border-b border-white/10 px-3 py-4">{!collapsed&&<div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-200/70">Navigation</p><p className="mt-1 text-xs text-blue-100/80">Political organisation workspace</p></div>}<button type="button" onClick={()=>setCollapsed(v=>!v)} aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} className="hidden rounded-lg p-2 text-blue-100 hover:bg-white/10 lg:block">{collapsed?<ChevronRight size={17}/>:<ChevronLeft size={17}/>}</button><button type="button" onClick={()=>setMobileOpen(false)} aria-label="Close navigation" className="rounded-lg p-2 text-blue-100 hover:bg-white/10 lg:hidden"><X size={17}/></button></div>
     <nav aria-label="Main navigation" className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
      {filteredGroups.map(group=>{const GroupIcon=group.icon;const isOpen=Boolean(expanded[group.id])||Boolean(search);const groupActive=group.items.some(i=>i.module===active);return <section key={group.id} className="space-y-1">
-      <button type="button" title={collapsed?group.label:undefined} onClick={()=>{if(collapsed){setCollapsed(false);setExpanded(v=>({...v,[group.id]:true}));}else setExpanded(v=>({...v,[group.id]:!v[group.id]}));}} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${groupActive?'text-white':'text-blue-100/85 hover:bg-white/10 hover:text-white'}`}><GroupIcon size={17} className="shrink-0"/>{!collapsed&&<><span className="flex-1">{group.label}</span><ChevronDown size={15} className={isOpen?'rotate-180 transition-transform':'transition-transform'}/></>}</button>
-      {isOpen&&!collapsed&&<div className="ml-[21px] space-y-1 border-l border-white/15 pl-2">{group.items.map(item=>{const Icon=item.icon;const selected=item.module===active;return <button key={item.id} type="button" onClick={()=>openItem(item)} aria-current={selected?'page':undefined} className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs transition ${selected?'bg-[#F6C744] font-bold text-[#17365D] shadow-sm':'text-blue-100/80 hover:bg-white/10 hover:text-white'}`}><Icon size={15} className="shrink-0"/><span className="truncate">{item.label}</span></button>;})}</div>}
+      <button type="button" title={collapsed?group.label:undefined} onClick={()=>{if(collapsed){setCollapsed(false);setExpanded(v=>({...v,[group.id]:true}));}else setExpanded(v=>({...v,[group.id]:!v[group.id]}));}} aria-expanded={!collapsed?isOpen:undefined} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition ${groupActive?'text-white':'text-blue-100/85 hover:bg-white/10 hover:text-white'}`}><GroupIcon size={17} className="shrink-0"/>{!collapsed&&<><span className="flex-1">{group.label}</span><ChevronDown size={15} className={isOpen?'rotate-180 transition-transform':'transition-transform'}/></>}</button>
+      {isOpen&&!collapsed&&<div className="ml-[21px] space-y-1 border-l border-white/15 pl-2">{group.items.map(item=>{const Icon=item.icon;const selected=item.id===activeNavId;return <button key={item.id} type="button" onClick={()=>openItem(item)} aria-current={selected?'page':undefined} className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs transition ${selected?'bg-[#F6C744] font-bold text-[#17365D] shadow-sm':'text-blue-100/80 hover:bg-white/10 hover:text-white'}`}><Icon size={15} className="shrink-0"/><span className="truncate">{item.label}</span></button>;})}</div>}
      </section>;})}
     </nav>
     <div className="border-t border-white/10 p-3">{!collapsed?<><div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1F4E79] text-[10px] font-bold">{initials}</div><div className="min-w-0"><p className="truncate text-xs font-semibold">{user?.name}</p><p className="truncate text-[10px] text-blue-100/65">{user?.role}</p></div></div><div className="mt-3 flex items-center justify-between"><span className="text-[10px] text-blue-100/55">Appearance</span><ThemePreferenceControl/></div></>:<div className="flex justify-center"><div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1F4E79] text-xs font-bold">{initials}</div></div>}</div>
