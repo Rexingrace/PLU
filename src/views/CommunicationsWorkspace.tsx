@@ -90,7 +90,7 @@ export const CommunicationsWorkspace: React.FC = () => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'memo_recipients' }, () => { void load(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => { void load(); })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void channel.unsubscribe(); };
   }, [load, user?.id, communicationsEnabled]);
 
   const recipientMap = useMemo(
