@@ -16,7 +16,6 @@
   .text-slate-900, .text-slate-800, .text-gray-900 { color:var(--plu-text)!important; }
   .text-slate-600, .text-slate-500, .text-gray-600 { color:var(--plu-muted)!important; }
   .border-slate-200, .border-slate-300, .border-gray-200 { border-color:var(--plu-border)!important; }
-  .hover\\:bg-slate-50:hover, .hover\\:bg-slate-100:hover { background-color:var(--plu-surface-raised)!important; }
 }
 @media (max-width:640px) { .plu-mobile-safe { padding-left:max(1rem,env(safe-area-inset-left)); padding-right:max(1rem,env(safe-area-inset-right)); } }
 
