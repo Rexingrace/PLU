@@ -11,8 +11,8 @@ interface AuthContextType {
   hasPermission: (permission: Permission) => boolean;
   availableRoles: Role[];
   updateUserProfile: (updates: Partial<User>) => void;
-  uploadProfilePicture: (dataUrl: string) => Promise<{ success: boolean; avatarUrl?: string }>;
-  removeProfilePicture: () => void;
+  uploadProfilePicture: (image: Blob) => Promise<{ success: boolean; avatarUrl?: string; error?: string }>;
+  removeProfilePicture: () => Promise<void>;
 }
 
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
@@ -159,7 +159,8 @@ const parseSupabaseProfile = (profile: Record<string, unknown>): User => {
     id: profile.id, username: email.includes('@') ? email.split('@')[0] : email,
     name: profile.display_name, email, role, permissions: ROLE_PERMISSIONS[role],
     ...(typeof profile.phone === 'string' ? { phone: profile.phone } : {}),
-    ...(typeof profile.avatar_path === 'string' ? { avatarUrl: profile.avatar_path } : {}),
+    ...(typeof profile.avatar_path === 'string' ? { avatarPath: profile.avatar_path } : {}),
+    ...(typeof profile.avatar_url === 'string' ? { avatarUrl: profile.avatar_url } : {}),
     ...(scopeType ? { scopeType, scopeId: scopeId ?? '' } : {}),
     ...(scopeType === 'district' && scopeId ? { district: scopeId } : {}),
   };
@@ -298,7 +299,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .eq('id', authUser.id).single();
         if (error) throw error;
         if (!data) throw new Error('No PLU profile is linked to this account.');
-        return parseSupabaseProfile({ ...data, email: data.email ?? authUser.email ?? '' });
+        let avatarUrl: string | undefined;
+        if (typeof data.avatar_path === 'string' && data.avatar_path) {
+          const { data: signed, error: signedError } = await supabase.storage.from('plu-profile-media').createSignedUrl(data.avatar_path, 3600);
+          if (!signedError) avatarUrl = signed?.signedUrl;
+        }
+        return parseSupabaseProfile({ ...data, avatar_url: avatarUrl, email: data.email ?? authUser.email ?? '' });
       };
       void (async () => {
         try {
@@ -394,7 +400,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await supabase.auth.signOut();
           return { success: false, error: 'Your login exists, but no accessible PLU profile is configured. Contact an administrator.' };
         }
-        setUser(parseSupabaseProfile({ ...profile, email: profile.email ?? data.user.email ?? '' }));
+        let avatarUrl: string | undefined;
+        if (typeof profile.avatar_path === 'string' && profile.avatar_path) {
+          const { data: signed, error: signedError } = await supabase.storage.from('plu-profile-media').createSignedUrl(profile.avatar_path, 3600);
+          if (!signedError) avatarUrl = signed?.signedUrl;
+        }
+        setUser(parseSupabaseProfile({ ...profile, avatar_url: avatarUrl, email: profile.email ?? data.user.email ?? '' }));
         return { success: true };
       } catch (error) {
         console.error('Supabase sign-in failed.', error);
@@ -506,23 +517,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser({ ...user, ...updates });
   };
 
-  const uploadProfilePicture = async (dataUrl: string): Promise<{ success: boolean; avatarUrl?: string }> => {
-    if (!user) return { success: false };
-    const updated: User = {
-      ...user,
-      avatarUrl: dataUrl,
-    };
-    setUser(updated);
-    return { success: true, avatarUrl: dataUrl };
+  const uploadProfilePicture = async (image: Blob): Promise<{ success: boolean; avatarUrl?: string; error?: string }> => {
+    if (!user) return { success: false, error: 'Sign in before uploading a profile photo.' };
+    if (!/^image\\/(jpeg|png|webp)$/i.test(image.type) || image.size > 5 * 1024 * 1024) return { success: false, error: 'Use a JPEG, PNG or WebP image no larger than 5 MB.' };
+    if (SUPABASE_MODE) {
+      try {
+        const { supabase } = await import('../lib/supabase');
+        if (!supabase) return { success: false, error: 'Profile storage is unavailable.' };
+        const path = user.id + '/profile-' + Date.now() + (image.type === 'image/png' ? '.png' : image.type === 'image/webp' ? '.webp' : '.jpg');
+        const { error: uploadError } = await supabase.storage.from('plu-profile-media').upload(path, image, { contentType: image.type, upsert: true, cacheControl: '3600' });
+        if (uploadError) return { success: false, error: uploadError.message };
+        const { error: profileError } = await supabase.from('user_profiles').update({ avatar_path: path }).eq('id', user.id);
+        if (profileError) { await supabase.storage.from('plu-profile-media').remove([path]); return { success: false, error: profileError.message }; }
+        const { data: signed, error: signedError } = await supabase.storage.from('plu-profile-media').createSignedUrl(path, 3600);
+        if (signedError || !signed?.signedUrl) return { success: false, error: 'Photo saved, but its preview link could not be created. Refresh your profile.' };
+        setUser({ ...user, avatarPath: path, avatarUrl: signed.signedUrl });
+        return { success: true, avatarUrl: signed.signedUrl };
+      } catch (error) { console.error('Profile photo upload failed.', error); return { success: false, error: 'Unable to upload your profile photo. Try again.' }; }
+    }
+    if (API_MODE) return { success: false, error: 'Profile photo uploads are not yet enabled for this sign-in service.' };
+    const localUrl = URL.createObjectURL(image);
+    setUser({ ...user, avatarUrl: localUrl });
+    return { success: true, avatarUrl: localUrl };
   };
 
-  const removeProfilePicture = () => {
+  const removeProfilePicture = async () => {
     if (!user) return;
-    const updated: User = {
-      ...user,
-      avatarUrl: '',
-    };
-    setUser(updated);
+    if (SUPABASE_MODE) {
+      const { supabase } = await import('../lib/supabase');
+      if (!supabase) throw new Error('Profile storage is unavailable.');
+      if (user.avatarPath) { const { error } = await supabase.storage.from('plu-profile-media').remove([user.avatarPath]); if (error) throw error; }
+      const { error: profileError } = await supabase.from('user_profiles').update({ avatar_path: null }).eq('id', user.id);
+      if (profileError) throw profileError;
+    }
+    setUser({ ...user, avatarPath: undefined, avatarUrl: '' });
   };
 
   return (
