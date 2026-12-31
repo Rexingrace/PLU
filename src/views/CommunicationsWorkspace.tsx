@@ -78,6 +78,21 @@ export const CommunicationsWorkspace: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Recipient-scoped database changes refresh the visible inbox and memo list.
+  // PostgreSQL change payloads are not trusted as authorization; RLS remains the
+  // source of truth and load() re-queries the current user's permitted rows.
+  useEffect(() => {
+    if (!supabase || !user?.id || !communicationsEnabled) return;
+    const channel = supabase
+      .channel(`plu-communications-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'internal_memos' }, () => { void load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'memo_recipients' }, () => { void load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load, user?.id, communicationsEnabled]);
+
   const recipientMap = useMemo(
     () => new Map(recipients.map((recipient) => [recipient.user_id, recipient.display_name])),
     [recipients]
