@@ -1,4 +1,4 @@
-import React,{Suspense,lazy,useMemo,useState} from 'react';
+import React,{Suspense,lazy,useEffect,useMemo,useState} from 'react';
 import {
  Activity,BarChart3,Bell,BookOpen,Building2,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,
  ClipboardCheck,FileText,FolderLock,Home,Landmark,LogOut,Mail,MapPin,Menu,MessageSquare,
@@ -76,6 +76,7 @@ export const PlatformWorkspace:React.FC=()=>{
   ]},
  ];
  const isMember=user?.role==='Member';
+ useEffect(()=>{if(isMember&&active!=='membership')setActive('membership');},[isMember,active]);
  const memberGroup:NavGroup={id:'membership',label:'Membership',icon:Users,items:[{id:'my-applications',label:'My applications',module:'membership',icon:ClipboardCheck,enabled:true}]};
  const filteredGroups=useMemo(()=>{
   if(isMember) return search.trim() && !'membership my applications'.includes(search.toLowerCase()) ? [] : [memberGroup];
