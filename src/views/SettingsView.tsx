@@ -58,18 +58,13 @@ export const SettingsView: React.FC = () => {
     setTimeout(() => setSavedToast(false), 2500);
   };
 
-  const handleQuickFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        const dataUrl = ev.target?.result as string;
-        await uploadProfilePicture(dataUrl);
-        setSavedToast(true);
-        setTimeout(() => setSavedToast(false), 2500);
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleQuickFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const result = await uploadProfilePicture(file);
+    if (!result.success) { alert(result.error || 'Unable to update profile photo.'); return; }
+    setSavedToast(true);
+    window.setTimeout(() => setSavedToast(false), 2500);
   };
 
   const handleResetData = async () => {
