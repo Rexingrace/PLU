@@ -299,12 +299,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .eq('id', authUser.id).single();
         if (error) throw error;
         if (!data) throw new Error('No PLU profile is linked to this account.');
-        let avatarUrl: string | undefined;
-        if (typeof data.avatar_path === 'string' && data.avatar_path) {
-          const { data: signed, error: signedError } = await supabase.storage.from('plu-profile-media').createSignedUrl(data.avatar_path, 3600);
-          if (!signedError) avatarUrl = signed?.signedUrl;
+        // Keep profile authentication independent of the optional photo request.
+        return parseSupabaseProfile({ ...data, email: data.email ?? authUser.email ?? '' });
+      };
+      const loadAvatarInBackground = async (profile: User) => {
+        if (!profile.avatarPath) return;
+        try {
+          const { supabase } = await import('../lib/supabase');
+          if (!supabase) return;
+          const { data, error } = await supabase.storage
+            .from('plu-profile-media')
+            .createSignedUrl(profile.avatarPath, 3600);
+          if (!error && data?.signedUrl && active) {
+            setUser((current) => current?.id === profile.id
+              ? { ...current, avatarUrl: data.signedUrl }
+              : current);
+          }
+        } catch (error) {
+          console.warn('Profile photo could not be loaded; the account remains available.', error);
         }
-        return parseSupabaseProfile({ ...data, avatar_url: avatarUrl, email: data.email ?? authUser.email ?? '' });
       };
       void (async () => {
         try {
@@ -313,7 +326,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
           if (window.location.hash.includes('type=recovery')) setUser(null);
-          else if (data.session?.user) setUser(await loadProfile(data.session.user));
+          else if (data.session?.user) { const profile = await loadProfile(data.session.user); if (active) setUser(profile); void loadAvatarInBackground(profile); void loadAvatarInBackground(profile); }
           else setUser(null);
         } catch (error) {
           console.error('Unable to restore the Supabase session/profile.', error);
@@ -400,12 +413,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await supabase.auth.signOut();
           return { success: false, error: 'Your login exists, but no accessible PLU profile is configured. Contact an administrator.' };
         }
-        let avatarUrl: string | undefined;
-        if (typeof profile.avatar_path === 'string' && profile.avatar_path) {
-          const { data: signed, error: signedError } = await supabase.storage.from('plu-profile-media').createSignedUrl(profile.avatar_path, 3600);
-          if (!signedError) avatarUrl = signed?.signedUrl;
+        const authenticatedProfile = parseSupabaseProfile({ ...profile, email: profile.email ?? data.user.email ?? '' });
+        setUser(authenticatedProfile);
+        if (authenticatedProfile.avatarPath) {
+          void supabase.storage.from('plu-profile-media')
+            .createSignedUrl(authenticatedProfile.avatarPath, 3600)
+            .then(({ data: signed, error: signedError }) => {
+              if (!signedError && signed?.signedUrl) {
+                setUser((current) => current?.id === authenticatedProfile.id
+                  ? { ...current, avatarUrl: signed.signedUrl }
+                  : current);
+              }
+            })
+            .catch((avatarError) => console.warn('Profile photo could not be loaded.', avatarError));
         }
-        setUser(parseSupabaseProfile({ ...profile, avatar_url: avatarUrl, email: profile.email ?? data.user.email ?? '' }));
         return { success: true };
       } catch (error) {
         console.error('Supabase sign-in failed.', error);
