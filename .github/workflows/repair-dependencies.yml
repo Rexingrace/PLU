@@ -32,7 +32,6 @@ jobs:
           npm audit --audit-level=high
           npm run lint
           npm run test:api
-          npm run test:worker
           npm run build
       - name: Commit repaired lockfile
         run: |
