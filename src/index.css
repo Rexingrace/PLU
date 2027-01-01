@@ -1,10 +1,26 @@
 @import "tailwindcss";
 
 @layer base {
-  * {
-    border-color: var(--color-slate-800);
-  }
+  :root { color-scheme: dark; --plu-bg:#030712; --plu-surface:#0b1729; --plu-surface-raised:#11233b; --plu-border:#263b58; --plu-text:#f8fafc; --plu-muted:#a8b5c7; --plu-blue:#1769ff; --plu-royal:#17365d; --plu-gold:#d4a72c; --plu-yellow:#ffed03; }
+  @media (prefers-color-scheme: light) { :root { color-scheme:light; --plu-bg:#f4f7fb; --plu-surface:#fff; --plu-surface-raised:#eaf0f8; --plu-border:#cbd5e1; --plu-text:#102039; --plu-muted:#52647d; } }
+  * { border-color:var(--plu-border); } html, body, #root { min-height:100%; }
+  body { margin:0; background:var(--plu-bg); color:var(--plu-text); font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+  button,input,select,textarea { font:inherit; } img { max-width:100%; }
 }
+.plu-app-surface { background:var(--plu-bg)!important; color:var(--plu-text)!important; }
+.plu-login-shell { background:var(--plu-bg); color:var(--plu-text); }
+.plu-login-card { background:var(--plu-surface); border:1px solid var(--plu-border); }
+@media (prefers-color-scheme: light) { .plu-login-shell .text-slate-400 { color:var(--plu-muted)!important; } .plu-login-shell .text-slate-500 { color:var(--plu-muted)!important; } }
+.plu-panel { background:var(--plu-surface)!important; border-color:var(--plu-border)!important; }
+.plu-muted { color:var(--plu-muted)!important; } .plu-brand-accent { color:var(--plu-yellow)!important; }
+.plu-brand-focus:focus-visible { outline:2px solid var(--plu-blue); outline-offset:2px; }
+@media (prefers-color-scheme: dark) {
+  .bg-white, .bg-slate-50, .bg-slate-100 { background-color:var(--plu-surface)!important; }
+  .text-slate-900, .text-slate-800, .text-gray-900 { color:var(--plu-text)!important; }
+  .text-slate-600, .text-slate-500, .text-gray-600 { color:var(--plu-muted)!important; }
+  .border-slate-200, .border-slate-300, .border-gray-200 { border-color:var(--plu-border)!important; }
+}
+@media (max-width:640px) { .plu-mobile-safe { padding-left:max(1rem,env(safe-area-inset-left)); padding-right:max(1rem,env(safe-area-inset-right)); } }
 
 /* Custom Sleek Scrollbar */
 ::-webkit-scrollbar {

@@ -302,7 +302,7 @@ export const PublicWebsiteView: React.FC<PublicWebsiteViewProps> = ({
         {/* 🇺🇬 Subtle Uganda Identity Line beneath header */}
         <div className="h-[2px] w-full flex">
           <div className="flex-1 bg-amber-400" />
-          <div className="flex-1 bg-red-600" />
+          <div className="flex-1 bg-slate-950" />
           <div className="flex-1 bg-amber-400" />
         </div>
       </header>

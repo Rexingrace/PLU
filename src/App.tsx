@@ -46,11 +46,32 @@ const MainLayout: React.FC = () => {
   const isBackendAuthEnabled =
     !import.meta.env.DEV || import.meta.env.VITE_AUTH_MODE === 'api';
 
+  // Render the public PLU website immediately. Session restoration continues in
+  // AuthProvider; no protected content is rendered until it has been verified.
   if (isAuthLoading) {
+    if (showLoginView) {
+      return (
+        <div className="min-h-screen bg-[#071426] text-white">
+          <LoginView onBackToPublic={() => setShowLoginView(false)} />
+          <div role="status" aria-live="polite" className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-center gap-2 border-t border-[#263B58] bg-[#0B1729]/95 px-4 py-3 text-xs text-slate-300">
+            <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+            Verifying your secure PLU session…
+          </div>
+        </div>
+      );
+    }
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-        <p role="status" className="text-sm text-slate-300">Checking server-managed session...</p>
-      </div>
+      <>
+        <PublicWebsiteView
+          onOpenLogin={() => setShowLoginView(true)}
+          onEnterPortal={() => setShowLoginView(true)}
+          isAuthenticated={false}
+        />
+        <div role="status" aria-live="polite" className="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#263B58] bg-[#0B1729]/95 px-4 py-2 text-xs text-slate-200 shadow-xl">
+          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+          Preparing secure member access…
+        </div>
+      </>
     );
   }
 
@@ -74,7 +95,7 @@ const MainLayout: React.FC = () => {
     };
 
     return (
-      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+      <main className="min-h-screen plu-app-surface flex items-center justify-center p-6">
         <section className="max-w-xl rounded-2xl border border-amber-300 bg-white p-8 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900">PLU PPRMS foundation is running</h1>
           <p className="mt-3 text-sm leading-6 text-slate-700">
@@ -115,7 +136,7 @@ const MainLayout: React.FC = () => {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen plu-app-surface text-slate-900 flex flex-col font-sans">
       {/* Top Navigation Bar */}
       <Navbar
         onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
@@ -136,7 +157,7 @@ const MainLayout: React.FC = () => {
 
         {/* Dynamic Content View Area */}
         <main
-          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-slate-50 text-slate-900 ${
+          className={`flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 plu-app-surface text-slate-900 ${
             inspectedMember ? 'print:hidden' : ''
           }`}
         >
