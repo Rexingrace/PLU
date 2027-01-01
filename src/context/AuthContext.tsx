@@ -326,7 +326,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
           if (window.location.hash.includes('type=recovery')) setUser(null);
-          else if (data.session?.user) { const profile = await loadProfile(data.session.user); if (active) setUser(profile); void loadAvatarInBackground(profile); void loadAvatarInBackground(profile); }
+          else if (data.session?.user) { const profile = await loadProfile(data.session.user); if (active) setUser(profile); void loadAvatarInBackground(profile); }
           else setUser(null);
         } catch (error) {
           console.error('Unable to restore the Supabase session/profile.', error);
@@ -347,6 +347,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           window.setTimeout(() => {
             void loadProfile(session.user).then((profile) => {
               if (active) setUser(profile);
+              void loadAvatarInBackground(profile);
             }).catch((error) => {
               console.error('Unable to load the PLU account profile.', error);
               if (active) setUser(null);
