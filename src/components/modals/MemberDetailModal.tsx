@@ -766,10 +766,34 @@ export const MemberDetailModal: React.FC<MemberDetailModalProps> = ({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1 text-slate-300">
+                  <div>
+                    <span className="text-slate-500 block">Subcounty / Division</span>
+                    <span>{member.subcounty || 'Not provided'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Village / Locality</span>
+                    <span>{member.village || 'Not provided'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Residential Address</span>
+                    <span>{member.address || 'Not provided'}</span>
+                  </div>
+                </div>
+
                 {member.isStudent && (
                   <div className="mt-2 p-2 bg-blue-950/40 border border-blue-900 rounded-lg">
                     <span className="text-amber-400 font-bold block">Student Cadre Deployment</span>
-                    <span className="text-slate-300">Institution: {member.institution || 'Recognized Tertiary'}</span>
+                    <span className="text-slate-300">Institution: {member.institution || 'Not provided'}</span>
+                  </div>
+                )}
+                {member.isDiaspora && (
+                  <div className="mt-2 p-2 bg-purple-950/30 border border-purple-900 rounded-lg">
+                    <span className="text-purple-300 font-bold block">Diaspora Chapter</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1 text-slate-300">
+                      <span>Country: {member.diasporaCountry || 'Not provided'}</span>
+                      <span>Chapter: {member.diasporaChapter || 'Not provided'}</span>
+                    </div>
                   </div>
                 )}
               </div>

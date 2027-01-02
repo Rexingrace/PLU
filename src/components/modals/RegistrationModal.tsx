@@ -115,7 +115,13 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !nin.trim() || !phone.trim()) return;
+    if (!selectedPhoto) {
+      setPhotoError('A current member photograph is required for this beta application.');
+      setStep(1);
+      return;
+    }
 
+    setPhotoError(null);
     setSubmissionError(null);
     setIsSubmitting(true);
 
@@ -370,7 +376,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                     <div className="min-w-0 flex-1">
                       <label className="flex cursor-pointer items-center gap-1.5 text-slate-200 font-semibold">
                         <Camera className="h-3.5 w-3.5 text-amber-400" />
-                        Member photograph <span className="text-slate-500 font-normal">(optional)</span>
+                        Member photograph <span className="text-red-400 font-bold">(required)</span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
@@ -383,7 +389,7 @@ export const RegistrationModal: React.FC<RegistrationModalProps> = ({
                         />
                       </label>
                       <p className="mt-0.5 text-[10px] text-slate-500">
-                        {selectedPhoto ? `${selectedPhoto.name} selected` : 'JPEG, PNG, or WebP · max 5 MB'}
+                        {selectedPhoto ? `${selectedPhoto.name} selected` : 'Upload a clear current photo · JPEG, PNG, or WebP · max 5 MB'}
                       </p>
                       {photoError && <p role="alert" className="mt-1 text-[11px] text-red-400">{photoError}</p>}
                     </div>
