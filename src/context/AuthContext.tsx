@@ -142,7 +142,7 @@ const API_ROLES: Role[] = [
 const API_PERMISSIONS = [...new Set(Object.values(ROLE_PERMISSIONS).flat())];
 
 const SUPABASE_ROLE_MAP: Record<string, Role> = {
-  administrator: 'Admin', secretary: 'Secretary', mobilizer: 'Mobilizer',
+  administrator: 'Admin', super_administrator: 'Super Admin', secretary: 'Secretary', mobilizer: 'Mobilizer',
   district: 'District Officer', finance: 'Finance Officer', member: 'Member',
   leadership: 'National Leadership',
 };
